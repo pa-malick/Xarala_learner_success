@@ -57,3 +57,7 @@ export async function createIntervention(id, mentorId, payload) {
 export async function getInterventions(id) {
   return request(`/apprenants/${encodeURIComponent(id)}/interventions`)
 }
+
+export async function getReengagement(id) {
+  return request(`/apprenants/${encodeURIComponent(id)}/reengagement`)
+}

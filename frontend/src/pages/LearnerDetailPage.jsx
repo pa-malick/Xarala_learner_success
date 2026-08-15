@@ -6,6 +6,7 @@ import RiskReasons from '../components/learner-success/RiskReasons'
 import RecentActivity from '../components/learner-success/RecentActivity'
 import InterventionForm from '../components/learner-success/InterventionForm'
 import InterventionHistory from '../components/learner-success/InterventionHistory'
+import ReengagementSection from '../components/learner-success/ReengagementSection'
 import Header from '../components/layout/Header'
 import PageContainer from '../components/layout/PageContainer'
 import { getLearnerById } from '../services/learnerSuccessApi'
@@ -41,6 +42,7 @@ export default function LearnerDetailPage() {
           <RecentActivity learnerId={learner.id} />
           <InterventionForm learnerId={learner.id} onCreated={() => setInterventionsVersion((version) => version + 1)} />
           <InterventionHistory learnerId={learner.id} refreshToken={interventionsVersion} />
+          <ReengagementSection learnerId={learner.id} refreshKey={interventionsVersion} />
         </>}
       </PageContainer>
     </>

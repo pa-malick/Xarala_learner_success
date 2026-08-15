@@ -2,9 +2,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LearnerDetailPage from './LearnerDetailPage'
-import { createIntervention, getInterventions, getLearnerById, getRecentActivity } from '../services/learnerSuccessApi'
+import { createIntervention, getInterventions, getLearnerById, getRecentActivity, getReengagement } from '../services/learnerSuccessApi'
 
-vi.mock('../services/learnerSuccessApi', () => ({ getLearnerById: vi.fn(), getRecentActivity: vi.fn(), createIntervention: vi.fn(), getInterventions: vi.fn() }))
+vi.mock('../services/learnerSuccessApi', () => ({ getLearnerById: vi.fn(), getRecentActivity: vi.fn(), createIntervention: vi.fn(), getInterventions: vi.fn(), getReengagement: vi.fn() }))
 
 const learner = {
   id: 'APP1',
@@ -25,6 +25,8 @@ const activity = {
   journal: [],
 }
 
+const reengagement = { etat: 'aucune_intervention', signaux: [] }
+
 function renderPage() {
   return render(<MemoryRouter initialEntries={['/learner-success/learners/APP1']}><Routes><Route path="/learner-success/learners/:learnerId" element={<LearnerDetailPage />} /></Routes></MemoryRouter>)
 }
@@ -35,6 +37,8 @@ afterEach(() => {
   cleanup()
   vi.resetAllMocks()
 })
+
+beforeEach(() => { getReengagement.mockResolvedValue(reengagement) })
 
 describe('LearnerDetailPage', () => {
   it('charge la fiche demandée et affiche les informations et raisons backend', async () => {
@@ -51,6 +55,7 @@ describe('LearnerDetailPage', () => {
     expect(screen.getByText(learner.reasons[1].libelle)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Évolution récente' })).toBeInTheDocument()
     expect(getRecentActivity).toHaveBeenCalledWith('APP1')
+    expect(getReengagement).toHaveBeenCalledWith('APP1')
     expect(await screen.findByText('100 %')).toBeInTheDocument()
     expect(screen.getByText('Total des connexions')).toBeInTheDocument()
     expect(screen.getByText('0.25')).toBeInTheDocument()

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createIntervention, getInterventions, getLearnerById, getLearners, getRecentActivity, toLearnerSuccessDashboard } from './learnerSuccessApi'
+import { createIntervention, getInterventions, getLearnerById, getLearners, getRecentActivity, getReengagement, toLearnerSuccessDashboard } from './learnerSuccessApi'
 
 const apiPayload = {
   total: 3,
@@ -72,6 +72,16 @@ describe('interventions', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => payload })
     await expect(getInterventions('APP1')).resolves.toEqual(payload)
     expect(fetchMock).toHaveBeenCalledWith('/api/apprenants/APP1/interventions', {})
+    fetchMock.mockRestore()
+  })
+})
+
+describe('getReengagement', () => {
+  it('appelle le suivi post-intervention du bon apprenant', async () => {
+    const payload = { etat: 'aucune_intervention', signaux: [] }
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => payload })
+    await expect(getReengagement('APP 1')).resolves.toEqual(payload)
+    expect(fetchMock).toHaveBeenCalledWith('/api/apprenants/APP%201/reengagement', {})
     fetchMock.mockRestore()
   })
 })
