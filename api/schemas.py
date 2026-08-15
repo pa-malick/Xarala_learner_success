@@ -1,0 +1,187 @@
+"""Schemas Pydantic des reponses de l'API."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+
+from pydantic import BaseModel, Field
+
+from model.reengagement import EtatReengagement
+from model.scoring import Score
+from model.suivi import TypeAction
+
+
+class RaisonOut(BaseModel):
+    code: str = Field(examples=["inactivite_prolongee"])
+    libelle: str = Field(examples=["Aucune connexion depuis 9 jours (seuil critique : 7)"])
+    niveau: Score
+
+
+class ApprenantOut(BaseModel):
+    apprenant_id: str = Field(examples=["APP001"])
+    nom: str
+    cohorte: str
+    nb_absences: int
+    nb_connexions: int
+    progression_modules: float
+    projets_livres: int
+    derniere_connexion: date
+    jours_depuis_connexion: int
+    score: Score
+
+
+class ApprenantDetailOut(ApprenantOut):
+    raisons: list[RaisonOut]
+
+
+class ListeApprenantsOut(BaseModel):
+    total: int
+    date_reference: date
+    repartition: dict[str, int] = Field(
+        description="Nombre d'apprenants par score",
+        examples=[{"rouge": 12, "orange": 18, "vert": 20}],
+    )
+    apprenants: list[ApprenantOut]
+
+
+class ListeApprenantsCohorteOut(ListeApprenantsOut):
+    cohorte: str
+
+
+class CohortesOut(BaseModel):
+    total: int
+    cohortes: list[str]
+
+
+# --- Activite quotidienne ----------------------------------------------------
+
+
+class JourneeOut(BaseModel):
+    date: date
+    present: bool = Field(description="Presence en cours ce jour-la")
+    connexions: int = Field(description="Connexions a la plateforme ce jour-la")
+    progression: float = Field(description="Progression cumulee en %, 0-100")
+
+
+class ResumeActiviteOut(BaseModel):
+    jours_observes: int
+    jours_presents: int
+    jours_absents: int
+    taux_presence: float = Field(description="Part des jours de presence, en %")
+    total_connexions: int
+    moyenne_connexions_par_jour: float
+    jours_avec_connexion: int
+    progression_debut: float
+    progression_fin: float
+    progression_gagnee: float
+
+
+class ActiviteRecenteOut(BaseModel):
+    apprenant_id: str
+    nom: str
+    periode_debut: date
+    periode_fin: date
+    historique_disponible: bool = Field(
+        description="False si aucune donnee d'activite n'existe sur la periode"
+    )
+    resume: ResumeActiviteOut | None
+    journal: list[JourneeOut]
+
+
+# --- Interventions -----------------------------------------------------------
+
+
+class InterventionIn(BaseModel):
+    """Corps d'une intervention : ni l'auteur ni la date ne s'y trouvent."""
+
+    type_action: TypeAction = Field(examples=["appel"])
+    note: str | None = Field(
+        default=None,
+        max_length=500,
+        description="Note courte de suivi",
+        examples=["Injoignable, message laisse a sa soeur."],
+    )
+    date: datetime | None = Field(
+        default=None,
+        description=(
+            "Laisser vide : horodate automatiquement. A ne renseigner que pour "
+            "reprendre un suivi anterieur tenu hors de l'outil."
+        ),
+    )
+
+
+class InterventionOut(BaseModel):
+    intervention_id: str
+    apprenant_id: str
+    type_action: TypeAction
+    date: datetime
+    auteur: str = Field(description="Mentor identifie au moment de l'enregistrement")
+    note: str | None
+
+
+class ListeInterventionsOut(BaseModel):
+    apprenant_id: str
+    nom: str
+    total: int
+    interventions: list[InterventionOut]
+
+
+# --- Situations temporaires --------------------------------------------------
+
+
+class SituationTemporaireIn(BaseModel):
+    motif: str = Field(
+        min_length=2, max_length=120, examples=["Deplacement temporaire"]
+    )
+    note: str | None = Field(default=None, max_length=500)
+
+
+class SituationTemporaireOut(BaseModel):
+    situation_id: str
+    apprenant_id: str
+    motif: str
+    note: str | None
+    date_enregistrement: datetime
+    date_cloture: datetime | None
+    en_cours: bool
+
+
+class SuiviSituationsOut(BaseModel):
+    apprenant_id: str
+    nom: str
+    situation_en_cours: SituationTemporaireOut | None
+    historique: list[SituationTemporaireOut]
+
+
+# --- Reengagement ------------------------------------------------------------
+
+
+class SignalReengagementOut(BaseModel):
+    code: str = Field(examples=["connexions"])
+    libelle: str = Field(examples=["Connexions par jour"])
+    avant: float
+    apres: float
+    en_hausse: bool
+
+
+class ReengagementOut(BaseModel):
+    apprenant_id: str
+    nom: str
+    etat: EtatReengagement
+    libelle: str = Field(description="Etat en langage clair, affichable tel quel")
+    date_intervention: date | None
+    jours_observes_avant: int
+    jours_observes_apres: int
+    signaux: list[SignalReengagementOut]
+    resume_avant: ResumeActiviteOut | None
+    resume_apres: ResumeActiviteOut | None
+
+
+class ActivitePostInterventionOut(BaseModel):
+    apprenant_id: str
+    nom: str
+    derniere_intervention: InterventionOut | None
+    periode_debut: date | None
+    periode_fin: date
+    resume: ResumeActiviteOut | None
+    journal: list[JourneeOut]

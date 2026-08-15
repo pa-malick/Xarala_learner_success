@@ -1,93 +1,300 @@
-# Squad Djolof
+# Learner Success
 
+API de **scoring de risque des apprenants** : chaque apprenant reçoit un feu
+🔴 rouge / 🟠 orange / 🟢 vert calculé à partir de règles explicites
+(assiduité, connexions, progression), afin qu'un coach pédagogique puisse
+repérer en un coup d'œil qui relancer — et savoir **pourquoi**.
 
+S'y ajoute le **suivi mentor** : consulter l'évolution récente d'un apprenant,
+enregistrer les interventions menées, signaler une situation temporaire, et
+vérifier si l'activité repart après l'intervention.
 
-## Getting started
+Pas de base de données : les données d'activité sont lues depuis des CSV, le
+suivi mentor est persisté en JSON.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## Structure
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/xarala-221/squad-djolof.git
-git branch -M main
-git push -uf origin main
+learner-success/
+├── data/
+│   ├── apprenants.csv          # dataset synthétique de 50 apprenants
+│   ├── historique.csv          # activité quotidienne sur 30 jours
+│   ├── generate_dataset.py     # génération du dataset (seed fixe)
+│   ├── generate_historique.py  # génération de l'historique (seed fixe)
+│   ├── interventions.json      # suivi mentor (créé à l'exécution)
+│   └── situations.json         # situations temporaires (créé à l'exécution)
+├── model/
+│   ├── scoring.py              # règles de scoring + justifications
+│   ├── loader.py               # lecture / validation du CSV (pandas)
+│   ├── repository.py           # apprenants enrichis de leur score
+│   ├── historique.py           # activité quotidienne + résumés
+│   ├── suivi.py                # interventions et situations temporaires
+│   └── reengagement.py         # comparaison avant / après intervention
+├── api/
+│   ├── main.py                 # endpoints FastAPI
+│   └── schemas.py              # schémas Pydantic des réponses
+├── tests/                      # tests unitaires (pytest)
+├── requirements.txt
+└── README.md
 ```
-
-## Integrate with your tools
-
-* [Set up project integrations](https://gitlab.com/xarala-221/squad-djolof/-/settings/integrations)
-
-## Collaborate with your team
-
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
-
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
 
 ## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+```bash
+cd learner-success
+python -m venv .venv
+.venv\Scripts\activate          # Windows (PowerShell : .venv\Scripts\Activate.ps1)
+# source .venv/bin/activate     # macOS / Linux
+pip install -r requirements.txt
+```
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+## Lancer l'API
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+```bash
+uvicorn api.main:app --reload
+```
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+- API : http://127.0.0.1:8000
+- Documentation interactive (Swagger) : http://127.0.0.1:8000/docs
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+## Endpoints
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+| Méthode | Route | Description |
+|---|---|---|
+| `GET` | `/` | Informations sur le service |
+| `GET` | `/apprenants` | Tous les apprenants avec leur score |
+| `GET` | `/apprenants/{apprenant_id}` | Détail d'un apprenant + raisons du score |
+| `GET` | `/cohortes` | Liste des cohortes disponibles |
+| `GET` | `/cohortes/{cohorte}/apprenants` | Apprenants d'une cohorte avec leur score |
+| `GET` | `/apprenants/{id}/activite-recente` | Activité jour par jour + résumé |
+| `GET` | `/apprenants/{id}/interventions` | Historique des interventions |
+| `POST` | `/apprenants/{id}/interventions` | Enregistrer une intervention |
+| `GET` | `/apprenants/{id}/situation-temporaire` | Situation en cours + historique |
+| `POST` | `/apprenants/{id}/situation-temporaire` | Signaler une situation temporaire |
+| `DELETE` | `/apprenants/{id}/situation-temporaire` | Clôturer la situation en cours |
+| `GET` | `/apprenants/{id}/reengagement` | L'activité a-t-elle repris ? |
+| `GET` | `/apprenants/{id}/activite-post-intervention` | Activité depuis la dernière intervention |
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+Les deux routes de liste acceptent un filtre optionnel `?score=rouge|orange|vert`.
+`/activite-recente` accepte `?jours=1..30` (30 par défaut).
 
-## License
-For open source projects, say how it is licensed.
+### Exemples
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+```bash
+curl http://127.0.0.1:8000/apprenants
+curl "http://127.0.0.1:8000/apprenants?score=rouge"
+curl http://127.0.0.1:8000/apprenants/APP002
+curl "http://127.0.0.1:8000/cohortes/Dev%20Web%20-%20Dakar%202025/apprenants"
+```
+
+Détail d'un apprenant :
+
+```json
+{
+  "apprenant_id": "APP002",
+  "nom": "Moussa Ndiaye",
+  "cohorte": "Dev Web - Dakar 2025",
+  "nb_absences": 3,
+  "nb_connexions": 7,
+  "progression_modules": 43.0,
+  "projets_livres": 2,
+  "derniere_connexion": "2026-08-09",
+  "jours_depuis_connexion": 2,
+  "score": "rouge",
+  "raisons": [
+    {
+      "code": "absences_elevees",
+      "libelle": "3 absences sur les 30 derniers jours (seuil critique : 3)",
+      "niveau": "rouge"
+    }
+  ]
+}
+```
+
+Les listes renvoient aussi un récapitulatif :
+
+```json
+{
+  "total": 50,
+  "date_reference": "2026-08-11",
+  "repartition": { "rouge": 17, "orange": 12, "vert": 21 },
+  "apprenants": [ ... ]
+}
+```
+
+## Règles de scoring
+
+Les règles sont évaluées dans cet ordre ; **la première catégorie déclenchée
+l'emporte** (un critère rouge prime toujours sur un critère orange).
+
+| Score | Condition (l'une suffit) |
+|---|---|
+| 🔴 **rouge** — risque élevé | `nb_absences >= 3` **OU** dernière connexion il y a `>= 7` jours **OU** `progression_modules < 20 %` |
+| 🟠 **orange** — risque modéré | `nb_absences >= 2` **OU** dernière connexion il y a `>= 4` jours **OU** `progression_modules < 50 %` |
+| 🟢 **vert** — ok | tout le reste |
+
+Chaque score est accompagné de ses `raisons` : le ou les critères réellement
+déclenchés, avec la valeur observée et le seuil. Un apprenant vert reçoit lui
+aussi une justification (`aucun_signal_faible`).
+
+Les seuils sont des constantes en tête de `model/scoring.py`
+(`SEUIL_ABSENCES_ROUGE`, `SEUIL_INACTIVITE_ORANGE`, …) : les ajuster ne demande
+aucune modification de l'API.
+
+L'inactivité est calculée par rapport à **la date du jour** (champ
+`date_reference` dans les réponses).
+
+## Suivi mentor
+
+### Enregistrer une intervention
+
+L'auteur **ne se met pas dans le corps de la requête** : il vient du mentor
+identifié, passé en paramètre `mentor_id`. La date est horodatée côté serveur.
+
+```bash
+curl -X POST "http://127.0.0.1:8000/apprenants/APP002/interventions?mentor_id=papa.malick" \
+  -H "Content-Type: application/json" \
+  -d '{"type_action": "appel", "note": "Injoignable, message laissé à sa sœur."}'
+```
+
+Types d'action du MVP : `appel`, `entretien`, `autre`.
+
+Le champ `date` du corps est optionnel et sert **uniquement** à reprendre un
+suivi tenu ailleurs (l'équipe pédagogique le gérait sur Excel). Laissé vide, il
+est horodaté automatiquement.
+
+### Signaler une situation temporaire
+
+Un déplacement ou une panne de machine explique une baisse d'activité sans être
+un abandon. La situation **ne modifie pas le score** : elle l'accompagne.
+
+```bash
+curl -X POST http://127.0.0.1:8000/apprenants/APP002/situation-temporaire \
+  -H "Content-Type: application/json" \
+  -d '{"motif": "Panne de machine", "note": "PC en réparation, retour le 30."}'
+
+curl -X DELETE http://127.0.0.1:8000/apprenants/APP002/situation-temporaire
+```
+
+Une seule situation peut être en cours à la fois : en ouvrir une seconde
+renvoie `409`, clôturer sans situation ouverte renvoie `404`.
+
+### Vérifier le réengagement
+
+```bash
+curl http://127.0.0.1:8000/apprenants/APP002/reengagement
+```
+
+La règle compare l'activité observée **après** la dernière intervention à celle
+de la **même durée avant** elle, sur trois signaux : taux de présence,
+connexions par jour, progression gagnée.
+
+| État | Signification |
+|---|---|
+| `reprise_detectee` | Au moins un des trois signaux est en hausse |
+| `pas_encore_de_reprise` | Aucun signal en hausse |
+| `donnees_insuffisantes` | Moins de 2 jours observés depuis l'intervention |
+| `aucune_intervention` | Rien à comparer : aucune intervention enregistrée |
+
+Chaque réponse porte un `libelle` affichable tel quel et le détail `avant` /
+`apres` de chaque signal, pour que le mentor voie sur quoi repose le verdict.
+
+## Dataset
+
+`data/apprenants.csv` — 50 apprenants, 4 cohortes.
+
+| Colonne | Description |
+|---|---|
+| `apprenant_id` | Identifiant (`APP001` …) |
+| `nom` | Nom complet |
+| `cohorte` | Cohorte de rattachement |
+| `nb_absences` | Absences sur les 30 derniers jours |
+| `nb_connexions` | Connexions à la plateforme sur les 30 derniers jours |
+| `progression_modules` | Progression pédagogique, 0-100 % |
+| `projets_livres` | Nombre de projets rendus |
+| `derniere_connexion` | Date de dernière connexion (ISO `AAAA-MM-JJ`) |
+
+Le générateur tire d'abord un **profil** par apprenant (assidu, régulier,
+irrégulier, décrocheur) puis ses métriques dans les plages correspondantes :
+les indicateurs restent cohérents entre eux (peu de connexions ⇒ faible
+progression, et jamais plus de connexions que de jours réellement actifs).
+
+Comme les dates sont générées relativement au jour de génération, le dataset
+« vieillit » : au bout de quelques jours, tout le monde bascule en rouge pour
+inactivité. Régénérez-le pour repartir d'une situation fraîche :
+
+```bash
+python data/generate_dataset.py            # seed 42 par défaut
+python data/generate_dataset.py --seed 7   # autre tirage
+python data/generate_historique.py         # à relancer après le dataset
+```
+
+⚠️ `generate_historique.py` **dérive** du dataset : régénérer `apprenants.csv`
+sans régénérer l'historique désaligne les deux fichiers.
+
+### Historique quotidien
+
+`data/historique.csv` — 50 apprenants × 30 jours = 1 500 lignes.
+
+| Colonne | Description |
+|---|---|
+| `apprenant_id` | Identifiant de l'apprenant |
+| `date` | Jour observé (ISO `AAAA-MM-JJ`) |
+| `present` | Présence en cours ce jour-là (0/1) |
+| `connexions` | Connexions à la plateforme ce jour-là |
+| `progression` | Progression cumulée à cette date, 0-100 % |
+
+L'historique n'est pas tiré indépendamment : il est **dérivé** de
+`apprenants.csv`, de sorte que les deux fichiers racontent la même histoire.
+Pour chaque apprenant dont la dernière connexion tombe dans la fenêtre :
+
+- nombre de jours absents = `nb_absences`
+- somme des connexions quotidiennes = `nb_connexions`
+- progression du dernier jour = `progression_modules`
+
+La progression n'avance que les jours de connexion, et aucune connexion
+n'apparaît après `derniere_connexion`.
+
+### Chemins surchargeables
+
+Pour pointer vers d'autres fichiers sans toucher au code :
+
+```bash
+set LEARNER_SUCCESS_CSV=C:\chemin\vers\apprenants.csv        # Windows
+set LEARNER_SUCCESS_HISTORIQUE=C:\chemin\vers\historique.csv
+set LEARNER_SUCCESS_INTERVENTIONS=C:\chemin\vers\interventions.json
+set LEARNER_SUCCESS_SITUATIONS=C:\chemin\vers\situations.json
+```
+
+(`export` au lieu de `set` sur macOS / Linux.)
+
+## Tests
+
+```bash
+python -m pytest
+```
+
+112 tests couvrent les règles de scoring (chaque seuil et ses limites), les
+endpoints (via `TestClient`, sur un dataset figé à une date de référence fixe),
+la génération des deux datasets, le suivi mentor (interventions, situations
+temporaires, persistance JSON) et les quatre états du réengagement.
+
+## Limites connues
+
+- **`mentor_id` n'est pas authentifié** : c'est un paramètre de requête, pas une
+  identité vérifiée. N'importe quel appelant peut se déclarer n'importe quel
+  mentor. Suffisant pour le MVP, à remplacer par un vrai jeton avant toute mise
+  en ligne.
+- **Aucune restriction par cohorte** : `/cohortes` retourne toutes les cohortes,
+  pas seulement celles du mentor connecté. L'association mentor ↔ cohortes
+  reste à créer.
+- **`GET /apprenants` retourne tout le monde**, verts compris ; c'est le filtre
+  `?score=` ou le front qui restreint aux apprenants signalés.
+
+## Prochaines étapes possibles
+
+- Persistance en base (PostgreSQL) à la place des CSV et des fichiers JSON
+- Authentification réelle des mentors et association aux cohortes
+- Historisation des scores pour suivre l'évolution du risque dans le temps
+- Alertes automatiques vers les coachs pour les apprenants passés en rouge
+- Pondération des critères plutôt qu'une règle « le premier déclenché gagne »

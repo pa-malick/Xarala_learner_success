@@ -1,0 +1,83 @@
+"""Acces aux apprenants scores : la couche consommee par l'API."""
+
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+
+from model import loader, scoring
+
+
+class ApprenantRepository:
+    """Expose le dataset CSV enrichi du score de risque de chaque apprenant."""
+
+    def __init__(
+        self,
+        chemin_csv: Path | str | None = None,
+        reference: date | None = None,
+    ) -> None:
+        self._chemin_csv = chemin_csv
+        self._reference = reference
+
+    @property
+    def reference(self) -> date:
+        """Date a laquelle l'inactivite est evaluee (aujourd'hui par defaut)."""
+        return self._reference or date.today()
+
+    def _df(self) -> pd.DataFrame:
+        return loader.charger_apprenants(self._chemin_csv)
+
+    def _scorer(self, ligne: pd.Series) -> dict[str, Any]:
+        resultat = scoring.evaluer(
+            nb_absences=int(ligne["nb_absences"]),
+            progression_modules=float(ligne["progression_modules"]),
+            derniere_connexion=ligne["derniere_connexion"],
+            reference=self.reference,
+        )
+        return {
+            "apprenant_id": str(ligne["apprenant_id"]),
+            "nom": str(ligne["nom"]),
+            "cohorte": str(ligne["cohorte"]),
+            "nb_absences": int(ligne["nb_absences"]),
+            "nb_connexions": int(ligne["nb_connexions"]),
+            "progression_modules": float(ligne["progression_modules"]),
+            "projets_livres": int(ligne["projets_livres"]),
+            "derniere_connexion": ligne["derniere_connexion"],
+            "jours_depuis_connexion": resultat.jours_depuis_connexion,
+            "score": resultat.score,
+            "raisons": [
+                {"code": r.code, "libelle": r.libelle, "niveau": r.niveau}
+                for r in resultat.raisons
+            ],
+        }
+
+    def lister(
+        self, score: scoring.Score | None = None, cohorte: str | None = None
+    ) -> list[dict[str, Any]]:
+        df = self._df()
+        if cohorte is not None:
+            df = df[df["cohorte"].str.casefold() == cohorte.casefold()]
+        apprenants = [self._scorer(ligne) for _, ligne in df.iterrows()]
+        if score is not None:
+            apprenants = [a for a in apprenants if a["score"] == score]
+        return apprenants
+
+    def obtenir(self, apprenant_id: str) -> dict[str, Any] | None:
+        df = self._df()
+        correspondances = df[df["apprenant_id"].str.casefold() == apprenant_id.casefold()]
+        if correspondances.empty:
+            return None
+        return self._scorer(correspondances.iloc[0])
+
+    def cohortes(self) -> list[str]:
+        return sorted(self._df()["cohorte"].unique().tolist())
+
+    def repartition(self, apprenants: list[dict[str, Any]]) -> dict[str, int]:
+        """Compte les apprenants par niveau de score (toujours les 3 cles)."""
+        compteurs = {niveau.value: 0 for niveau in scoring.Score}
+        for apprenant in apprenants:
+            compteurs[scoring.Score(apprenant["score"]).value] += 1
+        return compteurs
