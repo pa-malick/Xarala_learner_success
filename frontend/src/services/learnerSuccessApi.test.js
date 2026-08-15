@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { getLearnerById, getLearners, toLearnerSuccessDashboard } from './learnerSuccessApi'
+import { getLearnerById, getLearners, getRecentActivity, toLearnerSuccessDashboard } from './learnerSuccessApi'
 
 const apiPayload = {
   total: 3,
@@ -42,6 +42,16 @@ describe('getLearnerById', () => {
   it('expose le statut HTTP pour traiter un apprenant inconnu', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, status: 404 })
     await expect(getLearnerById('UNKNOWN')).rejects.toMatchObject({ status: 404 })
+    fetchMock.mockRestore()
+  })
+})
+
+describe('getRecentActivity', () => {
+  it('appelle l’activité récente de l’apprenant pour la période par défaut', async () => {
+    const payload = { historique_disponible: false, resume: null, journal: [] }
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => payload })
+    await expect(getRecentActivity('APP 1')).resolves.toEqual(payload)
+    expect(fetchMock).toHaveBeenCalledWith('/api/apprenants/APP%201/activite-recente?jours=30', {})
     fetchMock.mockRestore()
   })
 })

@@ -41,3 +41,7 @@ export function toLearnerDetail(payload) {
 export async function getLearnerById(id) {
   return toLearnerDetail(await request(`/apprenants/${encodeURIComponent(id)}`))
 }
+
+export async function getRecentActivity(id, days = 30) {
+  return request(`/apprenants/${encodeURIComponent(id)}/activite-recente?jours=${days}`)
+}
