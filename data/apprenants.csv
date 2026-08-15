@@ -1,51 +1,51 @@
 apprenant_id,nom,cohorte,nb_absences,nb_connexions,progression_modules,projets_livres,derniere_connexion
-APP001,Aminata Diallo,Dev Web - Dakar 2025,1,10,32,1,2026-08-08
-APP002,Moussa Ndiaye,Dev Web - Dakar 2025,3,7,43,2,2026-08-09
-APP003,Fatou Sow,Data Analyse - Dakar 2025,0,28,89,3,2026-08-09
-APP004,Ibrahima Fall,Dev Mobile - Thies 2025,3,14,38,1,2026-08-06
-APP005,Awa Gueye,Dev Mobile - Thies 2025,1,8,47,2,2026-08-07
-APP006,Cheikh Sarr,Dev Mobile - Thies 2025,1,23,72,4,2026-08-11
-APP007,Mariama Ba,Dev Web - Dakar 2025,3,10,50,1,2026-08-06
-APP008,Ousmane Diop,Dev Mobile - Thies 2025,6,0,17,1,2026-07-22
-APP009,Khady Cisse,Dev Mobile - Thies 2025,2,15,51,4,2026-08-10
-APP010,Modou Faye,Dev Web - En ligne 2025,4,6,3,1,2026-07-31
-APP011,Aissatou Barry,Dev Mobile - Thies 2025,2,8,36,2,2026-08-08
-APP012,Lamine Toure,Data Analyse - Dakar 2025,3,7,44,3,2026-08-08
-APP013,Ndeye Sene,Data Analyse - Dakar 2025,1,26,99,5,2026-08-09
-APP014,Abdoulaye Kane,Dev Web - En ligne 2025,1,9,51,1,2026-08-07
-APP015,Sokhna Mbaye,Dev Web - En ligne 2025,0,27,76,5,2026-08-10
-APP016,Pape Diagne,Data Analyse - Dakar 2025,8,3,4,1,2026-08-02
-APP017,Rokhaya Niang,Dev Web - En ligne 2025,3,10,48,3,2026-08-06
-APP018,Serigne Sy,Dev Web - Dakar 2025,0,22,65,2,2026-08-11
-APP019,Bineta Camara,Dev Web - En ligne 2025,0,28,89,3,2026-08-10
-APP020,Alioune Badara Sall,Dev Web - Dakar 2025,2,14,33,3,2026-08-09
-APP021,Coumba Ndoye,Dev Web - Dakar 2025,3,10,49,3,2026-08-07
-APP022,Malick Thiam,Dev Mobile - Thies 2025,0,28,70,5,2026-08-09
-APP023,Adama Traore,Data Analyse - Dakar 2025,4,4,3,1,2026-07-22
-APP024,Astou Diouf,Dev Mobile - Thies 2025,0,30,100,5,2026-08-11
-APP025,Babacar Seck,Dev Web - Dakar 2025,0,19,78,3,2026-08-10
-APP026,Nafissatou Balde,Data Analyse - Dakar 2025,0,23,93,4,2026-08-11
-APP027,Souleymane Dieng,Dev Web - En ligne 2025,1,28,75,4,2026-08-09
-APP028,Mame Diarra Wade,Dev Mobile - Thies 2025,7,6,23,0,2026-07-24
-APP029,Cheikhou Diedhiou,Dev Web - En ligne 2025,2,24,61,3,2026-08-07
-APP030,Fatima Sylla,Data Analyse - Dakar 2025,0,23,80,3,2026-08-09
-APP031,Amadou Ba,Data Analyse - Dakar 2025,1,7,47,3,2026-08-09
-APP032,Dieynaba Kante,Dev Mobile - Thies 2025,0,27,72,5,2026-08-11
-APP033,Youssoupha Mbengue,Dev Web - En ligne 2025,1,14,29,3,2026-08-05
-APP034,Seynabou Dramé,Dev Web - En ligne 2025,1,28,76,3,2026-08-11
-APP035,El Hadji Samb,Dev Web - Dakar 2025,1,21,77,4,2026-08-11
-APP036,Ramatoulaye Ly,Dev Web - En ligne 2025,1,23,77,3,2026-08-11
-APP037,Mohamed Kebe,Dev Web - En ligne 2025,0,26,84,3,2026-08-11
-APP038,Anta Gaye,Dev Web - Dakar 2025,3,7,26,3,2026-08-05
-APP039,Saliou Ndour,Data Analyse - Dakar 2025,4,1,13,1,2026-07-28
-APP040,Oumou Sall,Dev Mobile - Thies 2025,3,1,12,0,2026-07-29
-APP041,Ibrahima Sory Bah,Data Analyse - Dakar 2025,6,2,13,1,2026-08-02
-APP042,Mame Fatou Diack,Dev Mobile - Thies 2025,0,23,73,4,2026-08-11
-APP043,Ismaila Sagna,Dev Web - Dakar 2025,1,30,99,5,2026-08-11
-APP044,Nogaye Fall,Dev Web - Dakar 2025,3,6,5,0,2026-07-26
-APP045,Assane Diakhate,Dev Web - Dakar 2025,1,12,28,3,2026-08-08
-APP046,Marieme Coly,Dev Mobile - Thies 2025,2,15,43,3,2026-08-07
-APP047,Abdou Aziz Ndao,Dev Mobile - Thies 2025,1,25,78,4,2026-08-11
-APP048,Bousso Tall,Dev Web - Dakar 2025,0,14,64,4,2026-08-07
-APP049,Cheikh Ahmed Tidiane Gning,Dev Web - Dakar 2025,0,29,78,3,2026-08-10
-APP050,Penda Diarra,Dev Mobile - Thies 2025,5,2,5,1,2026-07-22
+APP001,Aminata Diallo,Dev Web - Dakar 2025,1,10,32,1,2026-08-12
+APP002,Moussa Ndiaye,Dev Web - Dakar 2025,3,7,43,2,2026-08-13
+APP003,Fatou Sow,Data Analyse - Dakar 2025,0,28,89,3,2026-08-13
+APP004,Ibrahima Fall,Dev Mobile - Thies 2025,3,14,38,1,2026-08-10
+APP005,Awa Gueye,Dev Mobile - Thies 2025,1,8,47,2,2026-08-11
+APP006,Cheikh Sarr,Dev Mobile - Thies 2025,1,23,72,4,2026-08-15
+APP007,Mariama Ba,Dev Web - Dakar 2025,3,10,50,1,2026-08-10
+APP008,Ousmane Diop,Dev Mobile - Thies 2025,6,0,17,1,2026-07-26
+APP009,Khady Cisse,Dev Mobile - Thies 2025,2,15,51,4,2026-08-14
+APP010,Modou Faye,Dev Web - En ligne 2025,4,6,3,1,2026-08-04
+APP011,Aissatou Barry,Dev Mobile - Thies 2025,2,8,36,2,2026-08-12
+APP012,Lamine Toure,Data Analyse - Dakar 2025,3,7,44,3,2026-08-12
+APP013,Ndeye Sene,Data Analyse - Dakar 2025,1,26,99,5,2026-08-13
+APP014,Abdoulaye Kane,Dev Web - En ligne 2025,1,9,51,1,2026-08-11
+APP015,Sokhna Mbaye,Dev Web - En ligne 2025,0,27,76,5,2026-08-14
+APP016,Pape Diagne,Data Analyse - Dakar 2025,8,3,4,1,2026-08-06
+APP017,Rokhaya Niang,Dev Web - En ligne 2025,3,10,48,3,2026-08-10
+APP018,Serigne Sy,Dev Web - Dakar 2025,0,22,65,2,2026-08-15
+APP019,Bineta Camara,Dev Web - En ligne 2025,0,28,89,3,2026-08-14
+APP020,Alioune Badara Sall,Dev Web - Dakar 2025,2,14,33,3,2026-08-13
+APP021,Coumba Ndoye,Dev Web - Dakar 2025,3,10,49,3,2026-08-11
+APP022,Malick Thiam,Dev Mobile - Thies 2025,0,28,70,5,2026-08-13
+APP023,Adama Traore,Data Analyse - Dakar 2025,4,4,3,1,2026-07-26
+APP024,Astou Diouf,Dev Mobile - Thies 2025,0,30,100,5,2026-08-15
+APP025,Babacar Seck,Dev Web - Dakar 2025,0,19,78,3,2026-08-14
+APP026,Nafissatou Balde,Data Analyse - Dakar 2025,0,23,93,4,2026-08-15
+APP027,Souleymane Dieng,Dev Web - En ligne 2025,1,28,75,4,2026-08-13
+APP028,Mame Diarra Wade,Dev Mobile - Thies 2025,7,6,23,0,2026-07-28
+APP029,Cheikhou Diedhiou,Dev Web - En ligne 2025,2,24,61,3,2026-08-11
+APP030,Fatima Sylla,Data Analyse - Dakar 2025,0,23,80,3,2026-08-13
+APP031,Amadou Ba,Data Analyse - Dakar 2025,1,7,47,3,2026-08-13
+APP032,Dieynaba Kante,Dev Mobile - Thies 2025,0,27,72,5,2026-08-15
+APP033,Youssoupha Mbengue,Dev Web - En ligne 2025,1,14,29,3,2026-08-09
+APP034,Seynabou Dramé,Dev Web - En ligne 2025,1,28,76,3,2026-08-15
+APP035,El Hadji Samb,Dev Web - Dakar 2025,1,21,77,4,2026-08-15
+APP036,Ramatoulaye Ly,Dev Web - En ligne 2025,1,23,77,3,2026-08-15
+APP037,Mohamed Kebe,Dev Web - En ligne 2025,0,26,84,3,2026-08-15
+APP038,Anta Gaye,Dev Web - Dakar 2025,3,7,26,3,2026-08-09
+APP039,Saliou Ndour,Data Analyse - Dakar 2025,4,1,13,1,2026-08-01
+APP040,Oumou Sall,Dev Mobile - Thies 2025,3,1,12,0,2026-08-02
+APP041,Ibrahima Sory Bah,Data Analyse - Dakar 2025,6,2,13,1,2026-08-06
+APP042,Mame Fatou Diack,Dev Mobile - Thies 2025,0,23,73,4,2026-08-15
+APP043,Ismaila Sagna,Dev Web - Dakar 2025,1,30,99,5,2026-08-15
+APP044,Nogaye Fall,Dev Web - Dakar 2025,3,6,5,0,2026-07-30
+APP045,Assane Diakhate,Dev Web - Dakar 2025,1,12,28,3,2026-08-12
+APP046,Marieme Coly,Dev Mobile - Thies 2025,2,15,43,3,2026-08-11
+APP047,Abdou Aziz Ndao,Dev Mobile - Thies 2025,1,25,78,4,2026-08-15
+APP048,Bousso Tall,Dev Web - Dakar 2025,0,14,64,4,2026-08-11
+APP049,Cheikh Ahmed Tidiane Gning,Dev Web - Dakar 2025,0,29,78,3,2026-08-14
+APP050,Penda Diarra,Dev Mobile - Thies 2025,5,2,5,1,2026-07-26

@@ -12,6 +12,9 @@ vérifier si l'activité repart après l'intervention.
 Pas de base de données : les données d'activité sont lues depuis des CSV, le
 suivi mentor est persisté en JSON.
 
+> **Périmètre de cette branche : backend uniquement.** Le tableau de bord
+> (React + Vite) vit sur une autre lignée du dépôt et n'est pas inclus ici.
+
 ## Structure
 
 ```
@@ -34,6 +37,7 @@ learner-success/
 │   ├── main.py                 # endpoints FastAPI
 │   └── schemas.py              # schémas Pydantic des réponses
 ├── tests/                      # tests unitaires (pytest)
+├── pytest.ini                  # pythonpath + testpaths
 ├── requirements.txt
 └── README.md
 ```
@@ -87,7 +91,8 @@ curl http://127.0.0.1:8000/apprenants/APP002
 curl "http://127.0.0.1:8000/cohortes/Dev%20Web%20-%20Dakar%202025/apprenants"
 ```
 
-Détail d'un apprenant :
+Détail d'un apprenant (valeurs indicatives : elles dépendent de la date de
+génération du dataset — voir « Dataset » plus bas) :
 
 ```json
 {
@@ -99,7 +104,7 @@ Détail d'un apprenant :
   "progression_modules": 43.0,
   "projets_livres": 2,
   "derniere_connexion": "2026-08-09",
-  "jours_depuis_connexion": 2,
+  "jours_depuis_connexion": 6,
   "score": "rouge",
   "raisons": [
     {
@@ -116,8 +121,8 @@ Les listes renvoient aussi un récapitulatif :
 ```json
 {
   "total": 50,
-  "date_reference": "2026-08-11",
-  "repartition": { "rouge": 17, "orange": 12, "vert": 21 },
+  "date_reference": "2026-08-15",
+  "repartition": { "rouge": 26, "orange": 24, "vert": 0 },
   "apprenants": [ ... ]
 }
 ```
