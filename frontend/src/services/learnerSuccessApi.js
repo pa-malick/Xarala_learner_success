@@ -3,7 +3,11 @@ const RISK_ORDER = { rouge: 0, orange: 1 }
 
 async function request(path, options = {}) {
   const response = await fetch(`${API_BASE_PATH}${path}`, options)
-  if (!response.ok) throw new Error(`Learner Success API error: ${response.status}`)
+  if (!response.ok) {
+    const error = new Error(`Learner Success API error: ${response.status}`)
+    error.status = response.status
+    throw error
+  }
   return response.json()
 }
 
@@ -28,4 +32,12 @@ export function toLearnerSuccessDashboard(payload) {
 
 export async function getLearners() {
   return toLearnerSuccessDashboard(await request('/apprenants'))
+}
+
+export function toLearnerDetail(payload) {
+  return { ...toLearner(payload), reasons: payload.raisons ?? [] }
+}
+
+export async function getLearnerById(id) {
+  return toLearnerDetail(await request(`/apprenants/${encodeURIComponent(id)}`))
 }

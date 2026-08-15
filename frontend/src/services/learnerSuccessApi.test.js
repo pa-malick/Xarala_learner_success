@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { getLearners, toLearnerSuccessDashboard } from './learnerSuccessApi'
+import { getLearnerById, getLearners, toLearnerSuccessDashboard } from './learnerSuccessApi'
 
 const apiPayload = {
   total: 3,
@@ -26,6 +26,22 @@ describe('getLearners', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => apiPayload })
     await expect(getLearners()).resolves.toEqual(expect.objectContaining({ learners: expect.arrayContaining([expect.objectContaining({ id: 'APP1' })]) }))
     expect(fetchMock).toHaveBeenCalledWith('/api/apprenants', {})
+    fetchMock.mockRestore()
+  })
+})
+
+describe('getLearnerById', () => {
+  it('appelle le détail de l’apprenant et conserve les libellés des raisons backend', async () => {
+    const detail = { ...apiPayload.apprenants[2], raisons: [{ code: 'inactivite_prolongee', libelle: '7 jours sans connexion (seuil critique : 7)', niveau: 'rouge' }] }
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => detail })
+    await expect(getLearnerById('APP1')).resolves.toMatchObject({ id: 'APP1', reasons: detail.raisons })
+    expect(fetchMock).toHaveBeenCalledWith('/api/apprenants/APP1', {})
+    fetchMock.mockRestore()
+  })
+
+  it('expose le statut HTTP pour traiter un apprenant inconnu', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, status: 404 })
+    await expect(getLearnerById('UNKNOWN')).rejects.toMatchObject({ status: 404 })
     fetchMock.mockRestore()
   })
 })
