@@ -6,8 +6,13 @@ async function request(path, options = {}) {
   if (!response.ok) {
     const error = new Error(`Learner Success API error: ${response.status}`)
     error.status = response.status
+    try {
+      const body = await response.json()
+      error.detail = body.detail
+    } catch { /* Some error responses have no JSON body. */ }
     throw error
   }
+  if (response.status === 204) return null
   return response.json()
 }
 
@@ -60,4 +65,20 @@ export async function getInterventions(id) {
 
 export async function getReengagement(id) {
   return request(`/apprenants/${encodeURIComponent(id)}/reengagement`)
+}
+
+export async function getTemporarySituation(id) {
+  return request(`/apprenants/${encodeURIComponent(id)}/situation-temporaire`)
+}
+
+export async function createTemporarySituation(id, payload) {
+  return request(`/apprenants/${encodeURIComponent(id)}/situation-temporaire`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ motif: payload.motif, ...(payload.note ? { note: payload.note } : {}) }),
+  })
+}
+
+export async function closeTemporarySituation(id) {
+  return request(`/apprenants/${encodeURIComponent(id)}/situation-temporaire`, { method: 'DELETE' })
 }

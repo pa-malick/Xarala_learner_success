@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createIntervention, getInterventions, getLearnerById, getLearners, getRecentActivity, getReengagement, toLearnerSuccessDashboard } from './learnerSuccessApi'
+import { closeTemporarySituation, createIntervention, createTemporarySituation, getInterventions, getLearnerById, getLearners, getRecentActivity, getReengagement, getTemporarySituation, toLearnerSuccessDashboard } from './learnerSuccessApi'
 
 const apiPayload = {
   total: 3,
@@ -82,6 +82,28 @@ describe('getReengagement', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => payload })
     await expect(getReengagement('APP 1')).resolves.toEqual(payload)
     expect(fetchMock).toHaveBeenCalledWith('/api/apprenants/APP%201/reengagement', {})
+    fetchMock.mockRestore()
+  })
+})
+
+describe('situations temporaires', () => {
+  it('centralise les appels de lecture, création et clôture', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ situation_en_cours: null, historique: [] }) })
+      .mockResolvedValueOnce({ ok: true, status: 201, json: async () => ({ situation_id: 'SIT1' }) })
+      .mockResolvedValueOnce({ ok: true, status: 204 })
+    await expect(getTemporarySituation('APP 1')).resolves.toEqual({ situation_en_cours: null, historique: [] })
+    await expect(createTemporarySituation('APP 1', { motif: 'Panne de machine', note: 'PC en réparation' })).resolves.toEqual({ situation_id: 'SIT1' })
+    await expect(closeTemporarySituation('APP 1')).resolves.toBeNull()
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/apprenants/APP%201/situation-temporaire', {})
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/apprenants/APP%201/situation-temporaire', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ motif: 'Panne de machine', note: 'PC en réparation' }) })
+    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/apprenants/APP%201/situation-temporaire', { method: 'DELETE' })
+    fetchMock.mockRestore()
+  })
+
+  it('conserve le detail français fourni dans une erreur API', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: false, status: 409, json: async () => ({ detail: 'Une situation est déjà ouverte.' }) })
+    await expect(createTemporarySituation('APP1', { motif: 'Panne' })).rejects.toMatchObject({ status: 409, detail: 'Une situation est déjà ouverte.' })
     fetchMock.mockRestore()
   })
 })

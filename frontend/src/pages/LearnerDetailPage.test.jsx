@@ -1,10 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LearnerDetailPage from './LearnerDetailPage'
-import { createIntervention, getInterventions, getLearnerById, getRecentActivity, getReengagement } from '../services/learnerSuccessApi'
+import { closeTemporarySituation, createIntervention, createTemporarySituation, getInterventions, getLearnerById, getRecentActivity, getReengagement, getTemporarySituation } from '../services/learnerSuccessApi'
 
-vi.mock('../services/learnerSuccessApi', () => ({ getLearnerById: vi.fn(), getRecentActivity: vi.fn(), createIntervention: vi.fn(), getInterventions: vi.fn(), getReengagement: vi.fn() }))
+vi.mock('../services/learnerSuccessApi', () => ({ getLearnerById: vi.fn(), getRecentActivity: vi.fn(), createIntervention: vi.fn(), getInterventions: vi.fn(), getReengagement: vi.fn(), getTemporarySituation: vi.fn(), createTemporarySituation: vi.fn(), closeTemporarySituation: vi.fn() }))
 
 const learner = {
   id: 'APP1',
@@ -39,6 +39,7 @@ afterEach(() => {
 })
 
 beforeEach(() => { getReengagement.mockResolvedValue(reengagement) })
+beforeEach(() => { getTemporarySituation.mockResolvedValue({ situation_en_cours: null, historique: [] }) })
 
 describe('LearnerDetailPage', () => {
   it('charge la fiche demandée et affiche les informations et raisons backend', async () => {
@@ -106,12 +107,12 @@ describe('LearnerDetailPage', () => {
     renderPage()
     await screen.findByRole('heading', { name: 'Enregistrer une intervention' })
     fireEvent.change(screen.getByLabelText('Type d’intervention'), { target: { value: 'appel' } })
-    fireEvent.change(screen.getByLabelText(/Note/), { target: { value: 'Injoignable' } })
+    fireEvent.change(within(screen.getByRole('heading', { name: 'Enregistrer une intervention' }).closest('section')).getByLabelText(/Note/), { target: { value: 'Injoignable' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer l’intervention' }))
     expect(await screen.findByText('Intervention enregistrée avec succès.')).toBeInTheDocument()
     expect(createIntervention).toHaveBeenCalledWith('APP1', 'papa.malick', { type_action: 'appel', note: 'Injoignable' })
     expect(screen.getByLabelText('Type d’intervention')).toHaveValue('')
-    expect(screen.getByLabelText(/Note/)).toHaveValue('')
+    expect(within(screen.getByRole('heading', { name: 'Enregistrer une intervention' }).closest('section')).getByLabelText(/Note/)).toHaveValue('')
     expect(await screen.findByText(/6 août 2026 à 10:00/)).toBeInTheDocument()
     expect(screen.getByText('papa.malick', { exact: false })).toBeInTheDocument()
     expect(screen.getByText('Injoignable')).toBeInTheDocument()
@@ -124,10 +125,83 @@ describe('LearnerDetailPage', () => {
     renderPage()
     await screen.findByRole('heading', { name: 'Enregistrer une intervention' })
     fireEvent.change(screen.getByLabelText('Type d’intervention'), { target: { value: 'entretien' } })
-    fireEvent.change(screen.getByLabelText(/Note/), { target: { value: 'À rappeler' } })
+    fireEvent.change(within(screen.getByRole('heading', { name: 'Enregistrer une intervention' }).closest('section')).getByLabelText(/Note/), { target: { value: 'À rappeler' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer l’intervention' }))
     expect(await screen.findByText(/formulaire est invalide/)).toBeInTheDocument()
     expect(screen.getByLabelText('Type d’intervention')).toHaveValue('entretien')
-    expect(screen.getByLabelText(/Note/)).toHaveValue('À rappeler')
+    expect(within(screen.getByRole('heading', { name: 'Enregistrer une intervention' }).closest('section')).getByLabelText(/Note/)).toHaveValue('À rappeler')
+  })
+
+  it('signale une situation temporaire et garde le niveau de risque visible', async () => {
+    const situation = { situation_id: 'SIT1', motif: 'Panne de machine', note: 'PC en réparation', date_enregistrement: '2026-08-15T02:53:48Z', en_cours: true }
+    getLearnerById.mockResolvedValue(learner)
+    getRecentActivity.mockResolvedValue(activity)
+    createTemporarySituation.mockResolvedValue(situation)
+    getTemporarySituation.mockResolvedValueOnce({ situation_en_cours: null, historique: [] }).mockResolvedValueOnce({ situation_en_cours: situation, historique: [] })
+    renderPage()
+    await screen.findByRole('heading', { name: 'Signaler une situation temporaire' })
+    fireEvent.change(screen.getByLabelText('Motif'), { target: { value: 'Panne de machine' } })
+    fireEvent.change(within(screen.getByRole('heading', { name: 'Signaler une situation temporaire' }).closest('form')).getByLabelText(/Note/), { target: { value: 'PC en réparation' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Signaler une situation temporaire' }))
+    expect(await screen.findByText('Situation temporaire en cours')).toBeInTheDocument()
+    expect(createTemporarySituation).toHaveBeenCalledWith('APP1', { motif: 'Panne de machine', note: 'PC en réparation' })
+    expect(screen.getByText('PC en réparation')).toBeInTheDocument()
+    expect(screen.getByText('Risque élevé')).toBeInTheDocument()
+    expect(screen.getByText('Information mentor')).toBeInTheDocument()
+  })
+
+  it('clôture la situation temporaire sans masquer le risque', async () => {
+    const situation = { situation_id: 'SIT1', motif: 'Déplacement temporaire', date_enregistrement: '2026-08-15T02:53:48Z', en_cours: true }
+    getLearnerById.mockResolvedValue(learner)
+    getRecentActivity.mockResolvedValue(activity)
+    getTemporarySituation.mockResolvedValueOnce({ situation_en_cours: situation, historique: [] }).mockResolvedValueOnce({ situation_en_cours: null, historique: [] })
+    closeTemporarySituation.mockResolvedValue(null)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderPage()
+    await screen.findByRole('button', { name: 'Clôturer la situation' })
+    fireEvent.click(screen.getByRole('button', { name: 'Clôturer la situation' }))
+    expect(await screen.findByRole('heading', { name: 'Signaler une situation temporaire' })).toBeInTheDocument()
+    expect(closeTemporarySituation).toHaveBeenCalledWith('APP1')
+    expect(screen.getByText('Risque élevé')).toBeInTheDocument()
+  })
+
+  it('affiche le détail backend lors d’un conflit de création', async () => {
+    getLearnerById.mockResolvedValue(learner)
+    getRecentActivity.mockResolvedValue(activity)
+    createTemporarySituation.mockRejectedValue({ status: 409, detail: 'Une situation temporaire est déjà ouverte.' })
+    renderPage()
+    await screen.findByRole('heading', { name: 'Signaler une situation temporaire' })
+    fireEvent.change(screen.getByLabelText('Motif'), { target: { value: 'Panne de machine' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Signaler une situation temporaire' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Une situation temporaire est déjà ouverte.')
+  })
+
+  it('gère un 404 à la clôture en actualisant la section', async () => {
+    const situation = { situation_id: 'SIT1', motif: 'Déplacement temporaire', date_enregistrement: '2026-08-15T02:53:48Z', en_cours: true }
+    getLearnerById.mockResolvedValue(learner)
+    getRecentActivity.mockResolvedValue(activity)
+    getTemporarySituation.mockResolvedValueOnce({ situation_en_cours: situation, historique: [] }).mockResolvedValueOnce({ situation_en_cours: null, historique: [] })
+    closeTemporarySituation.mockRejectedValue({ status: 404 })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    renderPage()
+    await screen.findByRole('button', { name: 'Clôturer la situation' })
+    fireEvent.click(screen.getByRole('button', { name: 'Clôturer la situation' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Aucune situation temporaire active à clôturer.')
+    expect(await screen.findByRole('heading', { name: 'Signaler une situation temporaire' })).toBeInTheDocument()
+  })
+
+  it('empêche une double soumission de situation temporaire', async () => {
+    getLearnerById.mockResolvedValue(learner)
+    getRecentActivity.mockResolvedValue(activity)
+    let resolveCreation
+    createTemporarySituation.mockImplementation(() => new Promise((resolve) => { resolveCreation = resolve }))
+    renderPage()
+    await screen.findByRole('heading', { name: 'Signaler une situation temporaire' })
+    fireEvent.change(screen.getByLabelText('Motif'), { target: { value: 'Panne de machine' } })
+    const submitButton = screen.getByRole('button', { name: 'Signaler une situation temporaire' })
+    fireEvent.click(submitButton)
+    fireEvent.click(submitButton)
+    expect(createTemporarySituation).toHaveBeenCalledTimes(1)
+    resolveCreation({ situation_id: 'SIT1', motif: 'Panne de machine', date_enregistrement: '2026-08-15T02:53:48Z', en_cours: true })
   })
 })

@@ -7,6 +7,7 @@ import RecentActivity from '../components/learner-success/RecentActivity'
 import InterventionForm from '../components/learner-success/InterventionForm'
 import InterventionHistory from '../components/learner-success/InterventionHistory'
 import ReengagementSection from '../components/learner-success/ReengagementSection'
+import TemporarySituation from '../components/learner-success/TemporarySituation'
 import Header from '../components/layout/Header'
 import PageContainer from '../components/layout/PageContainer'
 import { getLearnerById } from '../services/learnerSuccessApi'
@@ -38,6 +39,7 @@ export default function LearnerDetailPage() {
             <p className="eyebrow">Fiche apprenant</p>
             <div className="detail-intro__heading"><div><h1 id="detail-title">{learner.name}</h1><p>{learner.cohort}</p></div><RiskBadge level={learner.riskLevel} /></div>
           </section>
+          <TemporarySituation learnerId={learner.id} />
           <RiskReasons reasons={learner.reasons} />
           <RecentActivity learnerId={learner.id} />
           <InterventionForm learnerId={learner.id} onCreated={() => setInterventionsVersion((version) => version + 1)} />
