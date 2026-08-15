@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import EmptyState from '../components/learner-success/EmptyState'
 import RiskBadge from '../components/learner-success/RiskBadge'
 import RiskReasons from '../components/learner-success/RiskReasons'
+import RecentActivity from '../components/learner-success/RecentActivity'
 import Header from '../components/layout/Header'
 import PageContainer from '../components/layout/PageContainer'
 import { getLearnerById } from '../services/learnerSuccessApi'
@@ -34,6 +35,7 @@ export default function LearnerDetailPage() {
             <div className="detail-intro__heading"><div><h1 id="detail-title">{learner.name}</h1><p>{learner.cohort}</p></div><RiskBadge level={learner.riskLevel} /></div>
           </section>
           <RiskReasons reasons={learner.reasons} />
+          <RecentActivity learnerId={learner.id} />
         </>}
       </PageContainer>
     </>

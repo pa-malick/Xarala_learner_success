@@ -1,10 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import LearnerDetailPage from './LearnerDetailPage'
-import { getLearnerById } from '../services/learnerSuccessApi'
+import { getLearnerById, getRecentActivity } from '../services/learnerSuccessApi'
 
-vi.mock('../services/learnerSuccessApi', () => ({ getLearnerById: vi.fn() }))
+vi.mock('../services/learnerSuccessApi', () => ({ getLearnerById: vi.fn(), getRecentActivity: vi.fn() }))
 
 const learner = {
   id: 'APP1',
@@ -17,15 +17,27 @@ const learner = {
   ],
 }
 
+const activity = {
+  periode_debut: '2026-08-12',
+  periode_fin: '2026-08-15',
+  historique_disponible: true,
+  resume: { jours_presents: 4, jours_absents: 0, taux_presence: 100, total_connexions: 1, moyenne_connexions_par_jour: 0.25, jours_avec_connexion: 1, progression_debut: 40.5, progression_fin: 43, progression_gagnee: 2.5 },
+  journal: [],
+}
+
 function renderPage() {
   return render(<MemoryRouter initialEntries={['/learner-success/learners/APP1']}><Routes><Route path="/learner-success/learners/:learnerId" element={<LearnerDetailPage />} /></Routes></MemoryRouter>)
 }
 
-afterEach(() => vi.resetAllMocks())
+afterEach(() => {
+  cleanup()
+  vi.resetAllMocks()
+})
 
 describe('LearnerDetailPage', () => {
   it('charge la fiche demandée et affiche les informations et raisons backend', async () => {
     getLearnerById.mockResolvedValue(learner)
+    getRecentActivity.mockResolvedValue(activity)
     renderPage()
     expect(screen.getByText('Chargement de la fiche')).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: 'Moussa Ndiaye' })).toBeInTheDocument()
@@ -35,6 +47,14 @@ describe('LearnerDetailPage', () => {
     expect(screen.getByText('Pourquoi cet apprenant est signalé ?')).toBeInTheDocument()
     expect(screen.getByText(learner.reasons[0].libelle)).toBeInTheDocument()
     expect(screen.getByText(learner.reasons[1].libelle)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Évolution récente' })).toBeInTheDocument()
+    expect(getRecentActivity).toHaveBeenCalledWith('APP1')
+    expect(await screen.findByText('100 %')).toBeInTheDocument()
+    expect(screen.getByText('Total des connexions')).toBeInTheDocument()
+    expect(screen.getByText('0.25')).toBeInTheDocument()
+    expect(screen.getByText('43 %')).toBeInTheDocument()
+    expect(screen.getByText('+2.5 pts')).toBeInTheDocument()
+    expect(screen.getByText(/12 août 2026/)).toBeInTheDocument()
   })
 
   it('affiche une erreur API et permet de réessayer', async () => {
@@ -51,5 +71,23 @@ describe('LearnerDetailPage', () => {
     renderPage()
     expect(await screen.findByText('Apprenant introuvable')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Retour à Learner Success' })).toHaveAttribute('href', '/learner-success')
+  })
+
+  it('affiche un état explicite lorsque l’historique est indisponible', async () => {
+    getLearnerById.mockResolvedValue(learner)
+    getRecentActivity.mockResolvedValue({ historique_disponible: false, resume: null, journal: [] })
+    renderPage()
+    expect(await screen.findByText('Données historiques insuffisantes pour afficher une évolution récente.')).toBeInTheDocument()
+  })
+
+  it('conserve la fiche visible si l’activité récente échoue et permet de réessayer', async () => {
+    getLearnerById.mockResolvedValue(learner)
+    getRecentActivity.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(activity)
+    renderPage()
+    expect(await screen.findByText('Impossible de charger l’activité récente.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Moussa Ndiaye' })).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Réessayer' }).click()
+    expect(await screen.findByText('+2.5 pts')).toBeInTheDocument()
+    expect(getRecentActivity).toHaveBeenCalledTimes(2)
   })
 })
