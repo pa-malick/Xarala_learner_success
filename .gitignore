@@ -6,9 +6,9 @@ __pycache__/
 venv/
 .pytest_cache/
 
-# Frontend : hors perimetre de cette branche (backend uniquement)
-frontend/
+# Frontend
 frontend/node_modules/
+frontend/dist/
 
 # Suivi mentor : donnees d'execution, propres a chaque poste
 data/interventions.json
