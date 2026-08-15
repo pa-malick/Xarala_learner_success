@@ -29,6 +29,7 @@ describe('LearnerSuccessPage', () => {
     const cards = document.querySelectorAll('.learner-card')
     expect(cards[0]).toHaveTextContent('Moussa Ndiaye')
     expect(cards[1]).toHaveTextContent('Awa Fall')
+    expect(screen.getByRole('link', { name: /ouvrir la fiche de moussa ndiaye/i })).toHaveAttribute('href', '/learner-success/learners/APP1')
   })
 
   it('affiche un état vide explicite', async () => {

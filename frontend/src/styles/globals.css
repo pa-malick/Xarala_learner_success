@@ -39,15 +39,20 @@ h2 { font-size: 1.25rem; letter-spacing: -.015em; margin: 0 0 .35rem; }
 .section-heading p { color: #526071; font-size: .95rem; line-height: 1.5; margin-bottom: 0; }
 .reference-date { color: #66758a; font-size: .85rem; white-space: nowrap; }
 .learner-list { display: grid; gap: .85rem; }
-.empty-state, .detail-placeholder { background: #fff; border: 1px solid #dce2ea; border-radius: .75rem; }
+.empty-state, .risk-reasons { background: #fff; border: 1px solid #dce2ea; border-radius: .75rem; }
 .empty-state { margin-top: 2.5rem; max-width: 44rem; padding: 1.5rem; }
 .empty-state h2 { font-size: 1.05rem; margin-bottom: .65rem; }
 .empty-state p { color: #66758a; font-size: .95rem; line-height: 1.5; }
 
 .back-link { color: #386641; display: inline-block; font-size: .9rem; font-weight: 600; margin-bottom: 2rem; text-decoration: none; }
 .back-link:hover { text-decoration: underline; }
-.detail-placeholder { display: grid; gap: .75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 2.5rem; padding: 1rem; }
-.detail-placeholder span { background: #f5f7fa; border-radius: .5rem; color: #526071; font-size: .95rem; padding: 1rem; }
+.detail-intro__heading { align-items: flex-start; display: flex; gap: 1rem; justify-content: space-between; }
+.detail-intro__heading p { color: #526071; font-size: 1.05rem; line-height: 1.6; margin-bottom: 0; }
+.risk-reasons { margin-top: 2.5rem; max-width: 52rem; padding: 1.5rem; }
+.risk-reasons > p { color: #66758a; font-size: .95rem; line-height: 1.5; margin-bottom: 1.25rem; }
+.risk-reasons ul { display: grid; gap: .75rem; list-style: none; margin: 0; padding: 0; }
+.risk-reason-item { align-items: flex-start; background: #f5f7fa; border-radius: .5rem; display: flex; font-size: .95rem; gap: .75rem; line-height: 1.5; padding: .85rem 1rem; }
+.risk-reason-item__icon { align-items: center; background: #edf6ee; border-radius: 50%; color: #215b2a; display: inline-flex; flex: 0 0 1.5rem; height: 1.5rem; justify-content: center; margin-top: .05rem; }
 
 .learner-card { background: #fff; border: 1px solid #dce2ea; border-radius: .75rem; padding: 1.25rem; }
 .learner-card__heading { align-items: flex-start; display: flex; gap: 1rem; justify-content: space-between; }
@@ -68,8 +73,9 @@ h2 { font-size: 1.25rem; letter-spacing: -.015em; margin: 0 0 .35rem; }
 @media (max-width: 760px) {
   .page-container { padding: 2rem 1rem; }
   .app-header__content { padding: 0 1rem; }
-  .summary, .detail-placeholder, .learner-card__metrics { grid-template-columns: 1fr; }
+  .summary, .learner-card__metrics { grid-template-columns: 1fr; }
   .section-heading { align-items: flex-start; flex-direction: column; }
+  .detail-intro__heading { flex-direction: column; }
   .learner-card__metrics { gap: .7rem; }
   .reference-date { white-space: normal; }
 }

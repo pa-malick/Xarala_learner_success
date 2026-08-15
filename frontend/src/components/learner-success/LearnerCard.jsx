@@ -13,7 +13,7 @@ export default function LearnerCard({ learner }) {
         <div><dt>Dernière connexion</dt><dd>{learner.daysSinceLastConnection} j</dd></div>
         <div><dt>Progression</dt><dd>{learner.progress} %</dd></div>
       </dl>
-      <Link className="learner-card__link" to={`/learner-success/learners/${learner.id}`}>Ouvrir la fiche<span className="sr-only"> de {learner.name}</span></Link>
+      <Link className="learner-card__link" aria-label={`Ouvrir la fiche de ${learner.name}`} to={`/learner-success/learners/${learner.id}`}>Ouvrir la fiche<span className="sr-only"> de {learner.name}</span></Link>
     </article>
   )
 }

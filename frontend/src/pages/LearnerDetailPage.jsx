@@ -1,27 +1,40 @@
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import EmptyState from '../components/learner-success/EmptyState'
+import RiskBadge from '../components/learner-success/RiskBadge'
+import RiskReasons from '../components/learner-success/RiskReasons'
 import Header from '../components/layout/Header'
 import PageContainer from '../components/layout/PageContainer'
+import { getLearnerById } from '../services/learnerSuccessApi'
 
 export default function LearnerDetailPage() {
+  const { learnerId } = useParams()
+  const [learner, setLearner] = useState(null)
+  const [error, setError] = useState(null)
+
+  const loadLearner = async () => {
+    setLearner(null)
+    setError(null)
+    try { setLearner(await getLearnerById(learnerId)) } catch (requestError) { setError(requestError) }
+  }
+
+  useEffect(() => { loadLearner() }, [learnerId])
+
   return (
     <>
       <Header />
       <PageContainer>
         <Link className="back-link" to="/learner-success">← Retour au suivi des apprenants</Link>
-        <section className="page-intro" aria-labelledby="detail-title">
-          <p className="eyebrow">Fiche apprenant</p>
-          <h1 id="detail-title">Suivi apprenant</h1>
-          <p>Cette fiche présentera prochainement les signaux, l’évolution et les actions de suivi.</p>
-        </section>
-
-        <div className="detail-placeholder" aria-label="Rubriques de la fiche apprenant à venir">
-          <span>Pourquoi cet apprenant est signalé ?</span>
-          <span>Évolution récente</span>
-          <span>Intervention</span>
-          <span>Historique</span>
-          <span>Réengagement</span>
-          <span>Situation temporaire</span>
-        </div>
+        {!learner && !error && <EmptyState title="Chargement de la fiche" description="Récupération des informations de l’apprenant…" />}
+        {error?.status === 404 && <EmptyState title="Apprenant introuvable" description="Cette fiche n’existe pas ou n’est plus accessible." action={<Link className="retry-button" to="/learner-success">Retour à Learner Success</Link>} />}
+        {error && error.status !== 404 && <EmptyState title="Impossible de charger la fiche" description="Vérifiez que le service est disponible, puis réessayez." action={<button className="retry-button" type="button" onClick={loadLearner}>Réessayer</button>} />}
+        {learner && <>
+          <section className="page-intro detail-intro" aria-labelledby="detail-title">
+            <p className="eyebrow">Fiche apprenant</p>
+            <div className="detail-intro__heading"><div><h1 id="detail-title">{learner.name}</h1><p>{learner.cohort}</p></div><RiskBadge level={learner.riskLevel} /></div>
+          </section>
+          <RiskReasons reasons={learner.reasons} />
+        </>}
       </PageContainer>
     </>
   )
