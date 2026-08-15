@@ -1,10 +1,10 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LearnerDetailPage from './LearnerDetailPage'
-import { getLearnerById, getRecentActivity } from '../services/learnerSuccessApi'
+import { createIntervention, getInterventions, getLearnerById, getRecentActivity } from '../services/learnerSuccessApi'
 
-vi.mock('../services/learnerSuccessApi', () => ({ getLearnerById: vi.fn(), getRecentActivity: vi.fn() }))
+vi.mock('../services/learnerSuccessApi', () => ({ getLearnerById: vi.fn(), getRecentActivity: vi.fn(), createIntervention: vi.fn(), getInterventions: vi.fn() }))
 
 const learner = {
   id: 'APP1',
@@ -28,6 +28,8 @@ const activity = {
 function renderPage() {
   return render(<MemoryRouter initialEntries={['/learner-success/learners/APP1']}><Routes><Route path="/learner-success/learners/:learnerId" element={<LearnerDetailPage />} /></Routes></MemoryRouter>)
 }
+
+beforeEach(() => { getInterventions.mockResolvedValue([]) })
 
 afterEach(() => {
   cleanup()
@@ -89,5 +91,38 @@ describe('LearnerDetailPage', () => {
     screen.getByRole('button', { name: 'Réessayer' }).click()
     expect(await screen.findByText('+2.5 pts')).toBeInTheDocument()
     expect(getRecentActivity).toHaveBeenCalledTimes(2)
+  })
+
+  it('enregistre une intervention, réinitialise le formulaire et rafraîchit l’historique', async () => {
+    getLearnerById.mockResolvedValue(learner)
+    getRecentActivity.mockResolvedValue(activity)
+    getInterventions.mockResolvedValueOnce([]).mockResolvedValueOnce([{ intervention_id: 'INT1', type_action: 'appel', date: '2026-08-06T10:00:00Z', auteur: 'papa.malick', note: 'Injoignable' }])
+    createIntervention.mockResolvedValue({ intervention_id: 'INT1' })
+    renderPage()
+    await screen.findByRole('heading', { name: 'Enregistrer une intervention' })
+    fireEvent.change(screen.getByLabelText('Type d’intervention'), { target: { value: 'appel' } })
+    fireEvent.change(screen.getByLabelText(/Note/), { target: { value: 'Injoignable' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer l’intervention' }))
+    expect(await screen.findByText('Intervention enregistrée avec succès.')).toBeInTheDocument()
+    expect(createIntervention).toHaveBeenCalledWith('APP1', 'papa.malick', { type_action: 'appel', note: 'Injoignable' })
+    expect(screen.getByLabelText('Type d’intervention')).toHaveValue('')
+    expect(screen.getByLabelText(/Note/)).toHaveValue('')
+    expect(await screen.findByText(/6 août 2026 à 10:00/)).toBeInTheDocument()
+    expect(screen.getByText('papa.malick', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText('Injoignable')).toBeInTheDocument()
+  })
+
+  it('conserve les données saisies si la création échoue', async () => {
+    getLearnerById.mockResolvedValue(learner)
+    getRecentActivity.mockResolvedValue(activity)
+    createIntervention.mockRejectedValue({ status: 422 })
+    renderPage()
+    await screen.findByRole('heading', { name: 'Enregistrer une intervention' })
+    fireEvent.change(screen.getByLabelText('Type d’intervention'), { target: { value: 'entretien' } })
+    fireEvent.change(screen.getByLabelText(/Note/), { target: { value: 'À rappeler' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer l’intervention' }))
+    expect(await screen.findByText(/formulaire est invalide/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Type d’intervention')).toHaveValue('entretien')
+    expect(screen.getByLabelText(/Note/)).toHaveValue('À rappeler')
   })
 })

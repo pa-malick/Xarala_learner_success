@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { getLearnerById, getLearners, getRecentActivity, toLearnerSuccessDashboard } from './learnerSuccessApi'
+import { createIntervention, getInterventions, getLearnerById, getLearners, getRecentActivity, toLearnerSuccessDashboard } from './learnerSuccessApi'
 
 const apiPayload = {
   total: 3,
@@ -52,6 +52,26 @@ describe('getRecentActivity', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => payload })
     await expect(getRecentActivity('APP 1')).resolves.toEqual(payload)
     expect(fetchMock).toHaveBeenCalledWith('/api/apprenants/APP%201/activite-recente?jours=30', {})
+    fetchMock.mockRestore()
+  })
+})
+
+describe('interventions', () => {
+  it('crée une intervention avec le mentor en query, sans date ni auteur dans le body', async () => {
+    const payload = { intervention_id: 'INT1', type_action: 'appel' }
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => payload })
+    await expect(createIntervention('APP 1', 'papa.malick', { type_action: 'appel', note: 'Injoignable' })).resolves.toEqual(payload)
+    expect(fetchMock).toHaveBeenCalledWith('/api/apprenants/APP%201/interventions?mentor_id=papa.malick', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type_action: 'appel', note: 'Injoignable' }),
+    })
+    fetchMock.mockRestore()
+  })
+
+  it('charge les interventions sans modifier leur ordre backend', async () => {
+    const payload = [{ intervention_id: 'NEW' }, { intervention_id: 'OLD' }]
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => payload })
+    await expect(getInterventions('APP1')).resolves.toEqual(payload)
+    expect(fetchMock).toHaveBeenCalledWith('/api/apprenants/APP1/interventions', {})
     fetchMock.mockRestore()
   })
 })

@@ -4,6 +4,8 @@ import EmptyState from '../components/learner-success/EmptyState'
 import RiskBadge from '../components/learner-success/RiskBadge'
 import RiskReasons from '../components/learner-success/RiskReasons'
 import RecentActivity from '../components/learner-success/RecentActivity'
+import InterventionForm from '../components/learner-success/InterventionForm'
+import InterventionHistory from '../components/learner-success/InterventionHistory'
 import Header from '../components/layout/Header'
 import PageContainer from '../components/layout/PageContainer'
 import { getLearnerById } from '../services/learnerSuccessApi'
@@ -12,6 +14,7 @@ export default function LearnerDetailPage() {
   const { learnerId } = useParams()
   const [learner, setLearner] = useState(null)
   const [error, setError] = useState(null)
+  const [interventionsVersion, setInterventionsVersion] = useState(0)
 
   const loadLearner = async () => {
     setLearner(null)
@@ -36,6 +39,8 @@ export default function LearnerDetailPage() {
           </section>
           <RiskReasons reasons={learner.reasons} />
           <RecentActivity learnerId={learner.id} />
+          <InterventionForm learnerId={learner.id} onCreated={() => setInterventionsVersion((version) => version + 1)} />
+          <InterventionHistory learnerId={learner.id} refreshToken={interventionsVersion} />
         </>}
       </PageContainer>
     </>

@@ -54,6 +54,23 @@ h2 { font-size: 1.25rem; letter-spacing: -.015em; margin: 0 0 .35rem; }
 .risk-reason-item { align-items: flex-start; background: #f5f7fa; border-radius: .5rem; display: flex; font-size: .95rem; gap: .75rem; line-height: 1.5; padding: .85rem 1rem; }
 .risk-reason-item__icon { align-items: center; background: #edf6ee; border-radius: 50%; color: #215b2a; display: inline-flex; flex: 0 0 1.5rem; height: 1.5rem; justify-content: center; margin-top: .05rem; }
 .recent-activity { background: #fff; border: 1px solid #dce2ea; border-radius: .75rem; margin-top: 1.25rem; max-width: 52rem; padding: 1.5rem; }
+.intervention-form, .intervention-history { background: #fff; border: 1px solid #dce2ea; border-radius: .75rem; margin-top: 1.25rem; max-width: 52rem; padding: 1.5rem; }
+.intervention-form form { display: grid; gap: .55rem; margin-top: 1.25rem; max-width: 36rem; }
+.intervention-form label { font-size: .9rem; font-weight: 700; margin-top: .4rem; }
+.intervention-form select, .intervention-form textarea { background: #fff; border: 1px solid #b9c5d3; border-radius: .4rem; color: #18212f; font: inherit; padding: .65rem .7rem; width: 100%; }
+.intervention-form textarea { resize: vertical; }
+.form-optional { color: #66758a; font-weight: 400; }
+.intervention-submit { background: #386641; border: 1px solid #386641; border-radius: .4rem; color: #fff; cursor: pointer; font-weight: 700; justify-self: start; margin-top: .75rem; padding: .65rem .9rem; }
+.intervention-submit:hover { background: #215b2a; }
+.intervention-submit:disabled { cursor: wait; opacity: .7; }
+.form-feedback { font-size: .9rem; line-height: 1.5; margin: .5rem 0 0; }
+.form-feedback--success { color: #215b2a; }
+.form-feedback--error { color: #b42318; }
+.intervention-list { display: grid; gap: .75rem; list-style: none; margin: 1.25rem 0 0; padding: 0; }
+.intervention-item { background: #f5f7fa; border-left: 3px solid #386641; border-radius: .5rem; padding: .9rem 1rem; }
+.intervention-item h3 { font-size: 1rem; margin-bottom: .3rem; }
+.intervention-item p { color: #526071; font-size: .9rem; line-height: 1.5; margin-bottom: 0; }
+.intervention-item .intervention-item__note { color: #18212f; margin-top: .55rem; }
 .recent-activity__heading { margin-bottom: 1.25rem; }
 .recent-activity__heading p, .activity-status { color: #66758a; font-size: .95rem; line-height: 1.5; margin-bottom: 0; }
 .activity-groups { display: grid; gap: .85rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }

@@ -1,0 +1,32 @@
+import { useEffect, useState } from 'react'
+import { getInterventions } from '../../services/learnerSuccessApi'
+
+function formatAction(action) {
+  return action.charAt(0).toUpperCase() + action.slice(1)
+}
+
+function formatDate(date) {
+  return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(new Date(date)).replace(',', ' à')
+}
+
+export default function InterventionHistory({ learnerId, refreshToken }) {
+  const [interventions, setInterventions] = useState(null)
+  const [error, setError] = useState(null)
+
+  const loadInterventions = async () => {
+    setError(null)
+    try { setInterventions(await getInterventions(learnerId)) } catch (requestError) { setError(requestError) }
+  }
+
+  useEffect(() => { loadInterventions() }, [learnerId, refreshToken])
+
+  return (
+    <section className="intervention-history" aria-labelledby="intervention-history-title">
+      <h2 id="intervention-history-title">Historique des interventions</h2>
+      {interventions === null && !error && <p className="activity-status">Chargement de l’historique…</p>}
+      {error && <><p className="activity-status">Impossible de charger l’historique des interventions.</p><button className="retry-button" type="button" onClick={loadInterventions}>Réessayer</button></>}
+      {interventions?.length === 0 && <p className="activity-status">Aucune intervention enregistrée pour cet apprenant.</p>}
+      {interventions?.length > 0 && <ul className="intervention-list">{interventions.map((intervention) => <li key={intervention.intervention_id} className="intervention-item"><div><h3>{formatAction(intervention.type_action)}</h3><p>{formatDate(intervention.date)} · {intervention.auteur}</p>{intervention.note && <p className="intervention-item__note">{intervention.note}</p>}</div></li>)}</ul>}
+    </section>
+  )
+}
