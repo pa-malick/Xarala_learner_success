@@ -35,7 +35,7 @@ describe('getLearners', () => {
   it('appelle le endpoint apprenants et retourne le dashboard transformé', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => apiPayload })
     await expect(getLearners()).resolves.toEqual(expect.objectContaining({ learners: expect.arrayContaining([expect.objectContaining({ id: 'APP1' })]) }))
-    expect(fetchMock).toHaveBeenCalledWith('/api/apprenants', {})
+    expect(fetchMock).toHaveBeenCalledWith('/api/apprenants?mentor_id=papa.malick', {})
     fetchMock.mockRestore()
   })
 })
@@ -44,7 +44,7 @@ describe('cohortes', () => {
   it('charge les cohortes depuis le endpoint dédié', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ total: 1, cohortes: ['Dev Web - Dakar 2025'] }) })
     await expect(getCohorts()).resolves.toEqual(['Dev Web - Dakar 2025'])
-    expect(fetchMock).toHaveBeenCalledWith('/api/cohortes', {})
+    expect(fetchMock).toHaveBeenCalledWith('/api/cohortes?mentor_id=papa.malick', {})
     fetchMock.mockRestore()
   })
 
@@ -52,7 +52,10 @@ describe('cohortes', () => {
     const cohortPayload = { ...apiPayload, apprenants: [apiPayload.apprenants[1], apiPayload.apprenants[0], apiPayload.apprenants[2]] }
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => cohortPayload })
     await expect(getLearnersByCohort('Dev Web - Dakar 2025')).resolves.toMatchObject({ learners: [expect.objectContaining({ id: 'APP2' }), expect.objectContaining({ id: 'APP3' }), expect.objectContaining({ id: 'APP1' })] })
-    expect(fetchMock).toHaveBeenCalledWith('/api/cohortes/Dev%20Web%20-%20Dakar%202025/apprenants', {})
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/cohortes/Dev%20Web%20-%20Dakar%202025/apprenants?mentor_id=papa.malick',
+      {},
+    )
     fetchMock.mockRestore()
   })
 })

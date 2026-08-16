@@ -1,4 +1,10 @@
+import { CURRENT_MENTOR_ID } from '../config/currentMentor'
+
 const API_BASE_PATH = '/api'
+
+// Le mentor connecte accompagne le parametre : le serveur restreint alors la
+// reponse aux cohortes qui lui sont attribuees.
+const MENTOR_QUERY = `mentor_id=${encodeURIComponent(CURRENT_MENTOR_ID)}`
 
 async function request(path, options = {}) {
   const response = await fetch(`${API_BASE_PATH}${path}`, options)
@@ -25,16 +31,18 @@ export function toLearnerSuccessDashboard(payload) {
 }
 
 export async function getLearners() {
-  return toLearnerSuccessDashboard(await request('/apprenants'))
+  return toLearnerSuccessDashboard(await request(`/apprenants?${MENTOR_QUERY}`))
 }
 
 export async function getCohorts() {
-  const payload = await request('/cohortes')
+  const payload = await request(`/cohortes?${MENTOR_QUERY}`)
   return payload.cohortes ?? []
 }
 
 export async function getLearnersByCohort(cohort) {
-  return toLearnerSuccessDashboard(await request(`/cohortes/${encodeURIComponent(cohort)}/apprenants`))
+  return toLearnerSuccessDashboard(
+    await request(`/cohortes/${encodeURIComponent(cohort)}/apprenants?${MENTOR_QUERY}`),
+  )
 }
 
 export function toLearnerDetail(payload) {
