@@ -34,6 +34,21 @@ class TypeAction(str, Enum):
     AUTRE = "autre"
 
 
+class Cause(str, Enum):
+    """Causes de desengagement remontees du terrain.
+
+    `AUTRE` est indispensable : le terrain fait toujours remonter des cas qui
+    n'entrent dans aucune categorie, et les forcer fausserait l'analyse.
+    """
+
+    FINANCIERE = "financiere"
+    TECHNIQUE = "technique"
+    PERSONNELLE = "personnelle"
+    FAMILIALE = "familiale"
+    MOTIVATIONNELLE = "motivationnelle"
+    AUTRE = "autre"
+
+
 class SituationDejaOuverte(Exception):
     """Une situation temporaire est deja en cours pour cet apprenant."""
 
@@ -44,7 +59,12 @@ class AucuneSituationOuverte(Exception):
 
 @dataclass(frozen=True)
 class Intervention:
-    """Trace d'une action menee par un mentor aupres d'un apprenant."""
+    """Trace d'une action menee par un mentor aupres d'un apprenant.
+
+    `cause` et `note` sont le resultat de l'echange : l'un, l'autre, les deux
+    ou aucun des deux. Un mentor qui n'a pas joint l'apprenant enregistre son
+    appel sans pouvoir encore qualifier la cause.
+    """
 
     intervention_id: str
     apprenant_id: str
@@ -52,6 +72,7 @@ class Intervention:
     date: datetime
     auteur: str
     note: str | None = None
+    cause: Cause | None = None
 
 
 @dataclass(frozen=True)
@@ -155,6 +176,7 @@ class SuiviRepository:
             date=_parser_datetime(brut["date"]),
             auteur=brut["auteur"],
             note=brut.get("note"),
+            cause=Cause(brut["cause"]) if brut.get("cause") else None,
         )
 
     def interventions(self, apprenant_id: str) -> list[Intervention]:
@@ -177,6 +199,7 @@ class SuiviRepository:
         type_action: TypeAction,
         auteur: str,
         note: str | None = None,
+        cause: Cause | None = None,
         date_intervention: datetime | None = None,
     ) -> Intervention:
         """Enregistre une intervention.
@@ -192,6 +215,7 @@ class SuiviRepository:
             date=_normaliser(date_intervention) if date_intervention else _maintenant(),
             auteur=auteur,
             note=note or None,
+            cause=cause,
         )
 
         with _verrou:

@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from model.reengagement import EtatReengagement
 from model.scoring import Score
-from model.suivi import TypeAction
+from model.suivi import Cause, TypeAction
 
 
 class RaisonOut(BaseModel):
@@ -51,6 +51,21 @@ class ListeApprenantsCohorteOut(ListeApprenantsOut):
 class CohortesOut(BaseModel):
     total: int
     cohortes: list[str]
+    mentor_id: str | None = Field(
+        default=None,
+        description="Renseigne quand la liste est restreinte a un mentor",
+    )
+
+
+class MentorOut(BaseModel):
+    mentor_id: str = Field(examples=["papa.malick"])
+    nom: str
+    cohortes: list[str]
+
+
+class ListeMentorsOut(BaseModel):
+    total: int
+    mentors: list[MentorOut]
 
 
 # --- Activite quotidienne ----------------------------------------------------
@@ -95,6 +110,14 @@ class InterventionIn(BaseModel):
     """Corps d'une intervention : ni l'auteur ni la date ne s'y trouvent."""
 
     type_action: TypeAction = Field(examples=["appel"])
+    cause: Cause | None = Field(
+        default=None,
+        description=(
+            "Cause identifiee pendant l'echange. Facultative : une cause, une "
+            "note, les deux ou aucune des deux."
+        ),
+        examples=["technique"],
+    )
     note: str | None = Field(
         default=None,
         max_length=500,
@@ -117,6 +140,7 @@ class InterventionOut(BaseModel):
     date: datetime
     auteur: str = Field(description="Mentor identifie au moment de l'enregistrement")
     note: str | None
+    cause: Cause | None
 
 
 class ListeInterventionsOut(BaseModel):

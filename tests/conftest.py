@@ -8,10 +8,18 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from api.main import app, get_historique, get_repository, get_suivi
+from api.main import (
+    app,
+    get_historique,
+    get_mentors,
+    get_repository,
+    get_suivi,
+)
 from model import historique as historique_module
 from model import loader
+from model import mentors as mentors_module
 from model.historique import HistoriqueRepository
+from model.mentors import MentorRepository
 from model.repository import ApprenantRepository
 from model.suivi import SuiviRepository
 
@@ -51,6 +59,15 @@ PROFILS_HISTORIQUE = {
 
 JOURS_HISTORIQUE = 10
 
+# Trois profils de mentor : mono-cohorte, multi-cohortes, et un mentor sans
+# aucune cohorte attribuee (cas limite a ne pas oublier).
+LIGNES_MENTORS = """\
+mentor_id,nom,cohortes
+papa.malick,Papa Malick,Cohorte A|Cohorte B
+mono.cohorte,Mono Cohorte,Cohorte A
+sans.cohorte,Sans Cohorte,
+"""
+
 
 def _lignes_historique() -> str:
     debut = REFERENCE - timedelta(days=JOURS_HISTORIQUE - 1)
@@ -83,8 +100,22 @@ def csv_historique(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
+def csv_mentors(tmp_path: Path) -> Path:
+    chemin = tmp_path / "mentors_test.csv"
+    chemin.write_text(LIGNES_MENTORS, encoding="utf-8")
+    mentors_module.vider_cache()
+    yield chemin
+    mentors_module.vider_cache()
+
+
+@pytest.fixture
 def repo(csv_test: Path) -> ApprenantRepository:
     return ApprenantRepository(chemin_csv=csv_test, reference=REFERENCE)
+
+
+@pytest.fixture
+def mentors(csv_mentors: Path) -> MentorRepository:
+    return MentorRepository(chemin_csv=csv_mentors)
 
 
 @pytest.fixture
@@ -106,9 +137,11 @@ def client(
     repo: ApprenantRepository,
     historique: HistoriqueRepository,
     suivi: SuiviRepository,
+    mentors: MentorRepository,
 ) -> TestClient:
     app.dependency_overrides[get_repository] = lambda: repo
     app.dependency_overrides[get_historique] = lambda: historique
     app.dependency_overrides[get_suivi] = lambda: suivi
+    app.dependency_overrides[get_mentors] = lambda: mentors
     yield TestClient(app)
     app.dependency_overrides.clear()

@@ -16,6 +16,8 @@ from api.schemas import (
     ListeApprenantsCohorteOut,
     ListeApprenantsOut,
     ListeInterventionsOut,
+    ListeMentorsOut,
+    MentorOut,
     ReengagementOut,
     SituationTemporaireIn,
     SituationTemporaireOut,
@@ -27,6 +29,7 @@ from model.historique import (
     HistoriqueRepository,
     resumer,
 )
+from model.mentors import MentorIntrouvable, MentorRepository
 from model.repository import ApprenantRepository
 from model.scoring import Score
 from model.suivi import (
@@ -62,9 +65,14 @@ def get_suivi() -> SuiviRepository:
     return SuiviRepository()
 
 
+def get_mentors() -> MentorRepository:
+    return MentorRepository()
+
+
 Repo = Annotated[ApprenantRepository, Depends(get_repository)]
 Historique = Annotated[HistoriqueRepository, Depends(get_historique)]
 Suivi = Annotated[SuiviRepository, Depends(get_suivi)]
+Mentors = Annotated[MentorRepository, Depends(get_mentors)]
 
 IdApprenant = Annotated[str, Path(examples=["APP001"])]
 
@@ -77,6 +85,56 @@ MentorId = Annotated[
         examples=["papa.malick"],
     ),
 ]
+
+MentorIdOptionnel = Annotated[
+    str | None,
+    Query(
+        min_length=2,
+        max_length=60,
+        description=(
+            "Identifiant du mentor connecte. Fourni, il restreint la reponse "
+            "aux cohortes qui lui sont attribuees."
+        ),
+        examples=["papa.malick"],
+    ),
+]
+
+
+def _cohortes_autorisees(
+    mentors: MentorRepository, mentor_id: str | None
+) -> list[str] | None:
+    """Cohortes visibles par ce mentor, ou None si aucun mentor n'est identifie.
+
+    None signifie "pas de restriction" : sans mentor connecte, l'API se
+    comporte comme avant. C'est un choix MVP, pas une frontiere de securite
+    (voir les limites connues du README).
+    """
+    if mentor_id is None:
+        return None
+    try:
+        return mentors.cohortes(mentor_id)
+    except MentorIntrouvable:
+        raise HTTPException(status_code=404, detail=f"Mentor {mentor_id} introuvable")
+
+
+def _verifier_acces_cohorte(
+    mentors: MentorRepository, mentor_id: str | None, cohorte: str
+) -> None:
+    """Interrompt la requete si le mentor n'a pas cette cohorte en charge."""
+    if mentor_id is None:
+        return
+    try:
+        autorise = mentors.peut_acceder(mentor_id, cohorte)
+    except MentorIntrouvable:
+        raise HTTPException(status_code=404, detail=f"Mentor {mentor_id} introuvable")
+
+    if not autorise:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                f"La cohorte '{cohorte}' n'est pas attribuee au mentor {mentor_id}"
+            ),
+        )
 
 
 def _apprenant_ou_404(repo: ApprenantRepository, apprenant_id: str) -> dict:
@@ -116,6 +174,7 @@ def racine() -> dict:
             "/apprenants/{apprenant_id}/activite-post-intervention",
             "/cohortes",
             "/cohortes/{cohorte}/apprenants",
+            "/mentors",
             "/docs",
         ],
     }
@@ -129,11 +188,15 @@ def racine() -> dict:
 )
 def lister_apprenants(
     repo: Repo,
+    mentors: Mentors,
     score: Annotated[
         Score | None, Query(description="Filtre optionnel sur le niveau de score")
     ] = None,
+    mentor_id: MentorIdOptionnel = None,
 ) -> ListeApprenantsOut:
-    apprenants = repo.lister(score=score)
+    apprenants = repo.lister(
+        score=score, cohortes=_cohortes_autorisees(mentors, mentor_id)
+    )
     return ListeApprenantsOut(
         total=len(apprenants),
         date_reference=repo.reference,
@@ -164,9 +227,25 @@ def detail_apprenant(
     tags=["cohortes"],
     summary="Liste des cohortes disponibles",
 )
-def lister_cohortes(repo: Repo) -> CohortesOut:
-    cohortes = repo.cohortes()
-    return CohortesOut(total=len(cohortes), cohortes=cohortes)
+def lister_cohortes(
+    repo: Repo, mentors: Mentors, mentor_id: MentorIdOptionnel = None
+) -> CohortesOut:
+    """Cohortes du dataset, limitees a celles du mentor s'il est identifie."""
+    cohortes = repo.cohortes(cohortes=_cohortes_autorisees(mentors, mentor_id))
+    return CohortesOut(total=len(cohortes), cohortes=cohortes, mentor_id=mentor_id)
+
+
+@app.get(
+    "/mentors",
+    response_model=ListeMentorsOut,
+    tags=["cohortes"],
+    summary="Mentors et cohortes qui leur sont attribuees",
+)
+def lister_mentors(mentors: Mentors) -> ListeMentorsOut:
+    tous = mentors.lister()
+    return ListeMentorsOut(
+        total=len(tous), mentors=[MentorOut(**vars(m)) for m in tous]
+    )
 
 
 @app.get(
@@ -177,11 +256,21 @@ def lister_cohortes(repo: Repo) -> CohortesOut:
 )
 def apprenants_par_cohorte(
     repo: Repo,
+    mentors: Mentors,
     cohorte: Annotated[str, Path(examples=["Dev Web - Dakar 2025"])],
     score: Annotated[
         Score | None, Query(description="Filtre optionnel sur le niveau de score")
     ] = None,
+    mentor_id: MentorIdOptionnel = None,
 ) -> ListeApprenantsCohorteOut:
+    """Apprenants d'une cohorte.
+
+    Un mentor identifie ne peut pas atteindre une cohorte qui ne lui est pas
+    attribuee, meme en tapant l'URL directement : la verification est faite
+    ici, avant toute lecture de donnees.
+    """
+    _verifier_acces_cohorte(mentors, mentor_id, cohorte)
+
     apprenants = repo.lister(score=score, cohorte=cohorte)
     if not apprenants and cohorte.casefold() not in {
         c.casefold() for c in repo.cohortes()
@@ -282,6 +371,7 @@ def enregistrer_intervention(
         type_action=intervention.type_action,
         auteur=mentor_id,
         note=intervention.note,
+        cause=intervention.cause,
         date_intervention=intervention.date,
     )
     return InterventionOut(**vars(enregistree))

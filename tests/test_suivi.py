@@ -225,6 +225,91 @@ def test_get_interventions_vide(client: TestClient):
     assert corps["interventions"] == []
 
 
+# --- API : cause identifiee --------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "cause",
+    ["financiere", "technique", "personnelle", "familiale", "motivationnelle", "autre"],
+)
+def test_causes_du_mvp_acceptees(client: TestClient, cause: str):
+    reponse = client.post(
+        "/apprenants/APP001/interventions",
+        params=MENTOR,
+        json={"type_action": "entretien", "cause": cause},
+    )
+    assert reponse.status_code == 201
+    assert reponse.json()["cause"] == cause
+
+
+def test_cause_invalide_refusee(client: TestClient):
+    reponse = client.post(
+        "/apprenants/APP001/interventions",
+        params=MENTOR,
+        json={"type_action": "entretien", "cause": "meteo"},
+    )
+    assert reponse.status_code == 422
+
+
+def test_cause_seule(client: TestClient):
+    corps = client.post(
+        "/apprenants/APP001/interventions",
+        params=MENTOR,
+        json={"type_action": "entretien", "cause": "financiere"},
+    ).json()
+    assert corps["cause"] == "financiere"
+    assert corps["note"] is None
+
+
+def test_note_seule(client: TestClient):
+    corps = client.post(
+        "/apprenants/APP001/interventions",
+        params=MENTOR,
+        json={"type_action": "appel", "note": "Rappeler lundi"},
+    ).json()
+    assert corps["cause"] is None
+    assert corps["note"] == "Rappeler lundi"
+
+
+def test_cause_et_note_ensemble(client: TestClient):
+    corps = client.post(
+        "/apprenants/APP001/interventions",
+        params=MENTOR,
+        json={
+            "type_action": "entretien",
+            "cause": "technique",
+            "note": "Pas de connexion a la maison",
+        },
+    ).json()
+    assert corps["cause"] == "technique"
+    assert corps["note"] == "Pas de connexion a la maison"
+
+
+def test_ni_cause_ni_note(client: TestClient):
+    """Un appel sans reponse : rien a qualifier, mais la trace existe."""
+    corps = client.post(
+        "/apprenants/APP001/interventions",
+        params=MENTOR,
+        json={"type_action": "appel"},
+    ).json()
+    assert corps["cause"] is None
+    assert corps["note"] is None
+    assert corps["intervention_id"]
+
+
+def test_cause_persistee_dans_l_historique(client: TestClient):
+    client.post(
+        "/apprenants/APP001/interventions",
+        params=MENTOR,
+        json={"type_action": "entretien", "cause": "familiale", "note": "Deuil"},
+    )
+    intervention = client.get("/apprenants/APP001/interventions").json()[
+        "interventions"
+    ][0]
+    assert intervention["cause"] == "familiale"
+    assert intervention["note"] == "Deuil"
+
+
 # --- API : situations temporaires --------------------------------------------
 
 

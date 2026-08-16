@@ -22,6 +22,7 @@ learner-success/
 ├── data/
 │   ├── apprenants.csv          # dataset synthétique de 50 apprenants
 │   ├── historique.csv          # activité quotidienne sur 30 jours
+│   ├── mentors.csv             # mentors et cohortes attribuées
 │   ├── generate_dataset.py     # génération du dataset (seed fixe)
 │   ├── generate_historique.py  # génération de l'historique (seed fixe)
 │   ├── interventions.json      # suivi mentor (créé à l'exécution)
@@ -30,6 +31,7 @@ learner-success/
 │   ├── scoring.py              # règles de scoring + justifications
 │   ├── loader.py               # lecture / validation du CSV (pandas)
 │   ├── repository.py           # apprenants enrichis de leur score
+│   ├── mentors.py              # association mentors → cohortes
 │   ├── historique.py           # activité quotidienne + résumés
 │   ├── suivi.py                # interventions et situations temporaires
 │   └── reengagement.py         # comparaison avant / après intervention
@@ -68,8 +70,9 @@ uvicorn api.main:app --reload
 | `GET` | `/` | Informations sur le service |
 | `GET` | `/apprenants` | Tous les apprenants avec leur score |
 | `GET` | `/apprenants/{apprenant_id}` | Détail d'un apprenant + raisons du score |
-| `GET` | `/cohortes` | Liste des cohortes disponibles |
+| `GET` | `/cohortes` | Cohortes accessibles au mentor connecté |
 | `GET` | `/cohortes/{cohorte}/apprenants` | Apprenants d'une cohorte avec leur score |
+| `GET` | `/mentors` | Mentors et cohortes qui leur sont attribuées |
 | `GET` | `/apprenants/{id}/activite-recente` | Activité jour par jour + résumé |
 | `GET` | `/apprenants/{id}/interventions` | Historique des interventions |
 | `POST` | `/apprenants/{id}/interventions` | Enregistrer une intervention |
@@ -81,6 +84,10 @@ uvicorn api.main:app --reload
 
 Les deux routes de liste acceptent un filtre optionnel `?score=rouge|orange|vert`.
 `/activite-recente` accepte `?jours=1..30` (30 par défaut).
+
+`/apprenants`, `/cohortes` et `/cohortes/{cohorte}/apprenants` acceptent
+`?mentor_id=` : la réponse est alors limitée aux cohortes attribuées à ce
+mentor. Voir « Périmètre d'un mentor » plus bas.
 
 ### Exemples
 
@@ -103,8 +110,8 @@ génération du dataset — voir « Dataset » plus bas) :
   "nb_connexions": 7,
   "progression_modules": 43.0,
   "projets_livres": 2,
-  "derniere_connexion": "2026-08-09",
-  "jours_depuis_connexion": 6,
+  "derniere_connexion": "2026-08-13",
+  "jours_depuis_connexion": 2,
   "score": "rouge",
   "raisons": [
     {
@@ -122,7 +129,7 @@ Les listes renvoient aussi un récapitulatif :
 {
   "total": 50,
   "date_reference": "2026-08-15",
-  "repartition": { "rouge": 26, "orange": 24, "vert": 0 },
+  "repartition": { "rouge": 17, "orange": 12, "vert": 21 },
   "apprenants": [ ... ]
 }
 ```
@@ -167,6 +174,56 @@ Types d'action du MVP : `appel`, `entretien`, `autre`.
 Le champ `date` du corps est optionnel et sert **uniquement** à reprendre un
 suivi tenu ailleurs (l'équipe pédagogique le gérait sur Excel). Laissé vide, il
 est horodaté automatiquement.
+
+### Identifier la cause
+
+Après l'échange, le mentor peut qualifier ce qui bloque. Six catégories issues
+du terrain :
+
+| Cause | Exemple |
+|---|---|
+| `financiere` | Ne peut plus payer le transport |
+| `technique` | Pas de machine, pas de connexion |
+| `personnelle` | Santé, situation personnelle |
+| `familiale` | Événement familial |
+| `motivationnelle` | Perte de sens, découragement |
+| `autre` | Tout ce qui n'entre pas dans les cinq précédentes |
+
+```bash
+curl -X POST "http://127.0.0.1:8000/apprenants/APP002/interventions?mentor_id=papa.malick" \
+  -H "Content-Type: application/json" \
+  -d '{"type_action": "entretien", "cause": "technique", "note": "Pas de connexion chez lui."}'
+```
+
+`cause` et `note` sont **indépendantes** : une cause seule, une note seule, les
+deux, ou aucune des deux. Un appel resté sans réponse s'enregistre sans rien
+qualifier — la trace du suivi existe quand même.
+
+### Périmètre d'un mentor
+
+`data/mentors.csv` rattache chaque mentor à ses cohortes. Comme un apprenant
+appartient déjà à une cohorte, la chaîne **mentor → cohorte → apprenant** est
+complète, sans table d'association supplémentaire.
+
+```bash
+curl "http://127.0.0.1:8000/cohortes?mentor_id=awa.ndiaye"
+curl "http://127.0.0.1:8000/apprenants?mentor_id=awa.ndiaye"
+curl "http://127.0.0.1:8000/cohortes/Dev%20Mobile%20-%20Thies%202025/apprenants?mentor_id=awa.ndiaye"  # 403
+```
+
+| Situation | Réponse |
+|---|---|
+| `mentor_id` absent | Aucune restriction — comportement historique |
+| Cohorte attribuée au mentor | `200` |
+| Cohorte non attribuée, même en tapant l'URL | `403` |
+| `mentor_id` inconnu | `404` |
+
+Le contrôle d'accès passe **avant** la lecture des données : une cohorte qui
+n'existe pas et n'est pas attribuée renvoie `403`, pas `404` — on ne révèle pas
+l'existence d'une cohorte à qui n'y a pas droit.
+
+`GET /mentors` liste les mentors et leurs cohortes (utile pour peupler un
+sélecteur côté front).
 
 ### Signaler une situation temporaire
 
@@ -269,6 +326,7 @@ set LEARNER_SUCCESS_CSV=C:\chemin\vers\apprenants.csv        # Windows
 set LEARNER_SUCCESS_HISTORIQUE=C:\chemin\vers\historique.csv
 set LEARNER_SUCCESS_INTERVENTIONS=C:\chemin\vers\interventions.json
 set LEARNER_SUCCESS_SITUATIONS=C:\chemin\vers\situations.json
+set LEARNER_SUCCESS_MENTORS=C:\chemin\vers\mentors.csv
 ```
 
 (`export` au lieu de `set` sur macOS / Linux.)
@@ -279,27 +337,27 @@ set LEARNER_SUCCESS_SITUATIONS=C:\chemin\vers\situations.json
 python -m pytest
 ```
 
-112 tests couvrent les règles de scoring (chaque seuil et ses limites), les
+150 tests couvrent les règles de scoring (chaque seuil et ses limites), les
 endpoints (via `TestClient`, sur un dataset figé à une date de référence fixe),
 la génération des deux datasets, le suivi mentor (interventions, situations
-temporaires, persistance JSON) et les quatre états du réengagement.
+temporaires, causes, persistance JSON), les quatre états du réengagement et la
+restriction des cohortes par mentor.
 
 ## Limites connues
 
 - **`mentor_id` n'est pas authentifié** : c'est un paramètre de requête, pas une
   identité vérifiée. N'importe quel appelant peut se déclarer n'importe quel
-  mentor. Suffisant pour le MVP, à remplacer par un vrai jeton avant toute mise
-  en ligne.
-- **Aucune restriction par cohorte** : `/cohortes` retourne toutes les cohortes,
-  pas seulement celles du mentor connecté. L'association mentor ↔ cohortes
-  reste à créer.
+  mentor, ou simplement omettre le paramètre pour lever la restriction. La
+  chaîne mentor → cohorte → apprenant est en place et testée, mais elle ne
+  devient une vraie frontière de sécurité qu'une fois `mentor_id` remplacé par
+  un jeton signé et rendu obligatoire.
 - **`GET /apprenants` retourne tout le monde**, verts compris ; c'est le filtre
   `?score=` ou le front qui restreint aux apprenants signalés.
 
 ## Prochaines étapes possibles
 
 - Persistance en base (PostgreSQL) à la place des CSV et des fichiers JSON
-- Authentification réelle des mentors et association aux cohortes
+- Authentification réelle des mentors (jeton signé) rendant `mentor_id` obligatoire
 - Historisation des scores pour suivre l'évolution du risque dans le temps
 - Alertes automatiques vers les coachs pour les apprenants passés en rouge
 - Pondération des critères plutôt qu'une règle « le premier déclenché gagne »

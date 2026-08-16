@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -55,9 +56,20 @@ class ApprenantRepository:
         }
 
     def lister(
-        self, score: scoring.Score | None = None, cohorte: str | None = None
+        self,
+        score: scoring.Score | None = None,
+        cohorte: str | None = None,
+        cohortes: Sequence[str] | None = None,
     ) -> list[dict[str, Any]]:
+        """Apprenants scores, filtrables par score et par cohorte(s).
+
+        `cohortes` restreint le perimetre a un ensemble (les cohortes d'un
+        mentor) ; `cohorte` cible une cohorte precise. Les deux se cumulent.
+        """
         df = self._df()
+        if cohortes is not None:
+            autorisees = {c.casefold() for c in cohortes}
+            df = df[df["cohorte"].str.casefold().isin(autorisees)]
         if cohorte is not None:
             df = df[df["cohorte"].str.casefold() == cohorte.casefold()]
         apprenants = [self._scorer(ligne) for _, ligne in df.iterrows()]
@@ -72,8 +84,13 @@ class ApprenantRepository:
             return None
         return self._scorer(correspondances.iloc[0])
 
-    def cohortes(self) -> list[str]:
-        return sorted(self._df()["cohorte"].unique().tolist())
+    def cohortes(self, cohortes: Sequence[str] | None = None) -> list[str]:
+        """Cohortes du dataset, restreintes a `cohortes` si fourni."""
+        toutes = sorted(self._df()["cohorte"].unique().tolist())
+        if cohortes is None:
+            return toutes
+        autorisees = {c.casefold() for c in cohortes}
+        return [c for c in toutes if c.casefold() in autorisees]
 
     def repartition(self, apprenants: list[dict[str, Any]]) -> dict[str, int]:
         """Compte les apprenants par niveau de score (toujours les 3 cles)."""
