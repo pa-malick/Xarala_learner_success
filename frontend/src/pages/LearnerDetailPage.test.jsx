@@ -55,8 +55,8 @@ describe('LearnerDetailPage', () => {
     expect(screen.getByText(learner.reasons[0].libelle)).toBeInTheDocument()
     expect(screen.getByText(learner.reasons[1].libelle)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Évolution récente' })).toBeInTheDocument()
-    expect(getRecentActivity).toHaveBeenCalledWith('APP1')
-    expect(getReengagement).toHaveBeenCalledWith('APP1')
+    await waitFor(() => expect(getRecentActivity).toHaveBeenCalledWith('APP1'))
+    await waitFor(() => expect(getReengagement).toHaveBeenCalledWith('APP1'))
     expect(await screen.findByText('100 %')).toBeInTheDocument()
     expect(screen.getByText('Total des connexions')).toBeInTheDocument()
     expect(screen.getByText('0.25')).toBeInTheDocument()
@@ -86,6 +86,15 @@ describe('LearnerDetailPage', () => {
     getRecentActivity.mockResolvedValue({ historique_disponible: false, resume: null, journal: [] })
     renderPage()
     expect(await screen.findByText('Données historiques insuffisantes pour afficher une évolution récente.')).toBeInTheDocument()
+  })
+
+  it('affiche un état vide lorsque aucune intervention n’est encore enregistrée', async () => {
+    getLearnerById.mockResolvedValue(learner)
+    getRecentActivity.mockResolvedValue(activity)
+    getInterventions.mockResolvedValue([])
+    renderPage()
+    expect(await screen.findByText('Aucune intervention enregistrée pour cet apprenant.')).toBeInTheDocument()
+    expect(screen.getByText('Les prochaines actions du mentor apparaîtront ici.')).toBeInTheDocument()
   })
 
   it('conserve la fiche visible si l’activité récente échoue et permet de réessayer', async () => {

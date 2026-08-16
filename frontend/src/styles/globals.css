@@ -26,6 +26,12 @@ h1, h3, p { margin-top: 0; }
 h1 { font-size: clamp(2rem, 4vw, 2.75rem); letter-spacing: -.03em; margin-bottom: .75rem; }
 h2 { font-size: 1.25rem; letter-spacing: -.015em; margin: 0 0 .35rem; }
 .page-intro > p:last-child { color: #526071; font-size: 1.05rem; line-height: 1.6; }
+.dashboard-controls { display: grid; gap: 1rem; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 1.5rem; }
+.cohort-selector { display: grid; gap: .45rem; max-width: 26rem; }
+.cohort-selector label { color: #526071; font-size: .9rem; font-weight: 700; }
+.cohort-selector select { background: #fff; border: 1px solid #b9c5d3; border-radius: .4rem; color: #18212f; font: inherit; padding: .65rem .7rem; width: 100%; }
+.cohort-selector__error { color: #b42318; font-size: .9rem; line-height: 1.5; margin: .65rem 0 0; }
+.cohort-selector__error button { background: transparent; border: 0; color: inherit; cursor: pointer; font: inherit; font-weight: 700; padding: 0; text-decoration: underline; }
 
 .summary { display: grid; gap: 1rem; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 2.5rem; }
 .summary-card { background: #fff; border: 1px solid #dce2ea; border-radius: .75rem; display: grid; gap: .55rem; padding: 1.25rem; }
@@ -37,6 +43,8 @@ h2 { font-size: 1.25rem; letter-spacing: -.015em; margin: 0 0 .35rem; }
 .priority-list { margin-top: 3rem; }
 .section-heading { align-items: end; display: flex; gap: 1rem; justify-content: space-between; margin-bottom: 1rem; }
 .section-heading p { color: #526071; font-size: .95rem; line-height: 1.5; margin-bottom: 0; }
+.section-heading .priority-list__filter { color: #526071; font-size: .85rem; font-weight: 700; margin-top: .35rem; }
+.section-heading .priority-list__sort { color: #215b2a; font-size: .85rem; font-weight: 700; margin-top: .35rem; }
 .reference-date { color: #66758a; font-size: .85rem; white-space: nowrap; }
 .learner-list { display: grid; gap: .85rem; }
 .empty-state, .risk-reasons { background: #fff; border: 1px solid #dce2ea; border-radius: .75rem; }
@@ -88,6 +96,9 @@ h2 { font-size: 1.25rem; letter-spacing: -.015em; margin: 0 0 .35rem; }
 .form-feedback--success { color: #215b2a; }
 .form-feedback--error { color: #b42318; }
 .intervention-list { display: grid; gap: .75rem; list-style: none; margin: 1.25rem 0 0; padding: 0; }
+.intervention-history__empty { background: #f7f9fc; border: 1px dashed #b9c5d3; border-radius: .5rem; color: #526071; margin-top: 1.25rem; padding: 1rem; }
+.intervention-history__empty p { color: #18212f; font-weight: 700; margin-bottom: .3rem; }
+.intervention-history__empty span { font-size: .9rem; line-height: 1.5; }
 .intervention-item { background: #f5f7fa; border-left: 3px solid #386641; border-radius: .5rem; padding: .9rem 1rem; }
 .intervention-item h3 { font-size: 1rem; margin-bottom: .3rem; }
 .intervention-item p { color: #526071; font-size: .9rem; line-height: 1.5; margin-bottom: 0; }
@@ -147,4 +158,6 @@ h2 { font-size: 1.25rem; letter-spacing: -.015em; margin: 0 0 .35rem; }
   .reengagement-section__heading { flex-direction: column; }
   .learner-card__metrics { gap: .7rem; }
   .reference-date { white-space: normal; }
+  .dashboard-controls { grid-template-columns: 1fr; }
+  .cohort-selector { max-width: none; width: 100%; }
 }

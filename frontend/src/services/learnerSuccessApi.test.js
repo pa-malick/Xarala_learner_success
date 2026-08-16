@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { closeTemporarySituation, createIntervention, createTemporarySituation, getInterventions, getLearnerById, getLearners, getRecentActivity, getReengagement, getTemporarySituation, toLearnerSuccessDashboard } from './learnerSuccessApi'
+import { closeTemporarySituation, createIntervention, createTemporarySituation, getCohorts, getInterventions, getLearnerById, getLearners, getLearnersByCohort, getRecentActivity, getReengagement, getTemporarySituation, toLearnerSuccessDashboard } from './learnerSuccessApi'
 
 const apiPayload = {
   total: 3,
@@ -16,8 +16,18 @@ describe('toLearnerSuccessDashboard', () => {
   it('exclut les verts, transforme les données et priorise les rouges', () => {
     const dashboard = toLearnerSuccessDashboard(apiPayload)
     expect(dashboard.summary).toEqual({ red: 1, orange: 1, total: 3 })
-    expect(dashboard.learners.map(({ id }) => id)).toEqual(['APP1', 'APP2'])
-    expect(dashboard.learners[0]).toMatchObject({ name: 'Rouge', riskLevel: 'rouge', daysSinceLastConnection: 3 })
+    expect(dashboard.learners.map(({ id }) => id)).toEqual(['APP3', 'APP2', 'APP1'])
+    expect(dashboard.learners[2]).toMatchObject({ name: 'Rouge', riskLevel: 'rouge', daysSinceLastConnection: 3 })
+  })
+
+  it('préserve les données et leur ordre pour que la vue applique les filtres et le tri', () => {
+    const dashboard = toLearnerSuccessDashboard({ ...apiPayload, apprenants: [
+      { ...apiPayload.apprenants[1], apprenant_id: 'ORANGE-2', jours_depuis_connexion: 2 },
+      { ...apiPayload.apprenants[2], apprenant_id: 'RED-2', jours_depuis_connexion: 12 },
+      apiPayload.apprenants[1],
+      apiPayload.apprenants[2],
+    ] })
+    expect(dashboard.learners.map(({ id }) => id)).toEqual(['ORANGE-2', 'RED-2', 'APP2', 'APP1'])
   })
 })
 
@@ -26,6 +36,23 @@ describe('getLearners', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => apiPayload })
     await expect(getLearners()).resolves.toEqual(expect.objectContaining({ learners: expect.arrayContaining([expect.objectContaining({ id: 'APP1' })]) }))
     expect(fetchMock).toHaveBeenCalledWith('/api/apprenants', {})
+    fetchMock.mockRestore()
+  })
+})
+
+describe('cohortes', () => {
+  it('charge les cohortes depuis le endpoint dédié', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ total: 1, cohortes: ['Dev Web - Dakar 2025'] }) })
+    await expect(getCohorts()).resolves.toEqual(['Dev Web - Dakar 2025'])
+    expect(fetchMock).toHaveBeenCalledWith('/api/cohortes', {})
+    fetchMock.mockRestore()
+  })
+
+  it('charge les apprenants d’une cohorte avec un nom encodé', async () => {
+    const cohortPayload = { ...apiPayload, apprenants: [apiPayload.apprenants[1], apiPayload.apprenants[0], apiPayload.apprenants[2]] }
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => cohortPayload })
+    await expect(getLearnersByCohort('Dev Web - Dakar 2025')).resolves.toMatchObject({ learners: [expect.objectContaining({ id: 'APP2' }), expect.objectContaining({ id: 'APP3' }), expect.objectContaining({ id: 'APP1' })] })
+    expect(fetchMock).toHaveBeenCalledWith('/api/cohortes/Dev%20Web%20-%20Dakar%202025/apprenants', {})
     fetchMock.mockRestore()
   })
 })
@@ -68,9 +95,10 @@ describe('interventions', () => {
   })
 
   it('charge les interventions sans modifier leur ordre backend', async () => {
-    const payload = [{ intervention_id: 'NEW' }, { intervention_id: 'OLD' }]
+    const interventions = [{ intervention_id: 'NEW' }, { intervention_id: 'OLD' }]
+    const payload = { apprenant_id: 'APP1', nom: 'Rouge', total: 2, interventions }
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => payload })
-    await expect(getInterventions('APP1')).resolves.toEqual(payload)
+    await expect(getInterventions('APP1')).resolves.toEqual(interventions)
     expect(fetchMock).toHaveBeenCalledWith('/api/apprenants/APP1/interventions', {})
     fetchMock.mockRestore()
   })

@@ -1,10 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import LearnerSuccessPage from './LearnerSuccessPage'
-import { getLearners } from '../services/learnerSuccessApi'
+import { getCohorts, getLearners, getLearnersByCohort } from '../services/learnerSuccessApi'
 
-vi.mock('../services/learnerSuccessApi', () => ({ getLearners: vi.fn() }))
+vi.mock('../services/learnerSuccessApi', () => ({ getLearners: vi.fn(), getCohorts: vi.fn(), getLearnersByCohort: vi.fn() }))
 
 const dashboard = {
   dateReference: '2026-08-15',
@@ -17,11 +17,15 @@ const dashboard = {
 
 function renderPage() { return render(<MemoryRouter><LearnerSuccessPage /></MemoryRouter>) }
 
-afterEach(() => vi.resetAllMocks())
+afterEach(() => {
+  cleanup()
+  vi.resetAllMocks()
+})
 
 describe('LearnerSuccessPage', () => {
   it('affiche le niveau de risque et les apprenants dans l’ordre fourni par le service', async () => {
     getLearners.mockResolvedValue(dashboard)
+    getCohorts.mockResolvedValue([])
     renderPage()
     await screen.findByText('Moussa Ndiaye')
     expect(screen.getAllByText('Risque élevé')).not.toHaveLength(0)
@@ -34,6 +38,7 @@ describe('LearnerSuccessPage', () => {
 
   it('affiche un état vide explicite', async () => {
     getLearners.mockResolvedValue({ ...dashboard, learners: [] })
+    getCohorts.mockResolvedValue([])
     renderPage()
     expect(await screen.findByText('Aucun apprenant à prioriser')).toBeInTheDocument()
     expect(screen.getByText('Aucun apprenant ne nécessite une attention particulière pour le moment.')).toBeInTheDocument()
@@ -41,10 +46,134 @@ describe('LearnerSuccessPage', () => {
 
   it('affiche une erreur et permet de réessayer', async () => {
     getLearners.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(dashboard)
+    getCohorts.mockResolvedValue([])
     renderPage()
     expect(await screen.findByText('Impossible de charger le suivi')).toBeInTheDocument()
     screen.getByRole('button', { name: 'Réessayer' }).click()
     await waitFor(() => expect(screen.getByText('Moussa Ndiaye')).toBeInTheDocument())
     expect(getLearners).toHaveBeenCalledTimes(2)
+  })
+
+  it('ne rend aucun vert et affiche les cartes dans l’ordre de priorité', async () => {
+    getLearners.mockResolvedValue({
+      ...dashboard,
+      learners: [
+        { ...dashboard.learners[1], id: 'ORANGE', name: 'Orange', daysSinceLastConnection: 12 },
+        { ...dashboard.learners[0], id: 'VERT', name: 'Vert', riskLevel: 'vert', daysSinceLastConnection: 30 },
+        { ...dashboard.learners[0], id: 'ROUGE-2', name: 'Rouge 2', daysSinceLastConnection: 2 },
+        { ...dashboard.learners[0], id: 'ROUGE-14', name: 'Rouge 14', daysSinceLastConnection: 14 },
+      ],
+    })
+    getCohorts.mockResolvedValue([])
+    renderPage()
+
+    expect(await screen.findByText('Rouge 14')).toBeInTheDocument()
+    expect(screen.queryByText('Vert')).not.toBeInTheDocument()
+    expect([...document.querySelectorAll('.learner-card h3')].map(({ textContent }) => textContent)).toEqual(['Rouge 14', 'Rouge 2', 'Orange'])
+    expect(screen.getByLabelText('Risque')).toHaveValue('all')
+    expect(screen.getByLabelText('Trier par')).toHaveValue('priority')
+  })
+
+  it('filtre puis trie la liste visible sans déclencher une nouvelle requête', async () => {
+    getLearners.mockResolvedValue({
+      ...dashboard,
+      learners: [
+        { ...dashboard.learners[0], id: 'RED', name: 'Rouge', riskLevel: 'rouge', absences: 1, progress: 70, daysSinceLastConnection: 3 },
+        { ...dashboard.learners[1], id: 'ORANGE-A', name: 'Orange A', riskLevel: 'orange', absences: 7, progress: 80, daysSinceLastConnection: 10 },
+        { ...dashboard.learners[1], id: 'ORANGE-B', name: 'Orange B', riskLevel: 'orange', absences: 3, progress: 20, daysSinceLastConnection: 5 },
+        { ...dashboard.learners[0], id: 'GREEN', name: 'Vert', riskLevel: 'vert' },
+      ],
+    })
+    getCohorts.mockResolvedValue([])
+    renderPage()
+    await screen.findByText('Rouge')
+    fireEvent.change(screen.getByLabelText('Risque'), { target: { value: 'orange' } })
+    expect([...document.querySelectorAll('.learner-card h3')].map(({ textContent }) => textContent)).not.toContain('Rouge')
+    expect(screen.getByText('Orange A')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Trier par'), { target: { value: 'progress' } })
+    expect([...document.querySelectorAll('.learner-card h3')].map(({ textContent }) => textContent)).toEqual(['Orange B', 'Orange A'])
+    expect(getLearners).toHaveBeenCalledTimes(1)
+    expect(getLearnersByCohort).not.toHaveBeenCalled()
+  })
+
+  it('affiche un état vide lorsque le risque sélectionné ne correspond à aucun apprenant', async () => {
+    getLearners.mockResolvedValue({ ...dashboard, learners: [{ ...dashboard.learners[1], riskLevel: 'orange' }] })
+    getCohorts.mockResolvedValue([])
+    renderPage()
+    await screen.findByText('Orange')
+    fireEvent.change(screen.getByLabelText('Risque'), { target: { value: 'rouge' } })
+    expect(await screen.findByText('Aucun apprenant ne correspond aux filtres sélectionnés.')).toBeInTheDocument()
+  })
+
+  it('recharge la liste et les compteurs pour la cohorte sélectionnée', async () => {
+    const cohortDashboard = { ...dashboard, summary: { red: 2, orange: 0, total: 2 }, learners: [{ ...dashboard.learners[0], id: 'APP3', name: 'Fatou Diop' }] }
+    getLearners.mockResolvedValue(dashboard)
+    getCohorts.mockResolvedValue(['Dev Web - Dakar 2025'])
+    getLearnersByCohort.mockResolvedValue(cohortDashboard)
+    renderPage()
+    await screen.findByText('Moussa Ndiaye')
+    await screen.findByRole('option', { name: 'Dev Web - Dakar 2025' })
+    fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: 'Dev Web - Dakar 2025' } })
+    expect(await screen.findByText('Fatou Diop')).toBeInTheDocument()
+    expect(screen.queryByText('Moussa Ndiaye')).not.toBeInTheDocument()
+    expect(screen.getAllByText('2', { selector: '.summary-card strong' })).toHaveLength(2)
+    expect(getLearnersByCohort).toHaveBeenCalledWith('Dev Web - Dakar 2025')
+  })
+
+  it('revient à la liste générale en sélectionnant toutes les cohortes', async () => {
+    getLearners.mockResolvedValue(dashboard)
+    getCohorts.mockResolvedValue(['Dev Web - Dakar 2025'])
+    getLearnersByCohort.mockResolvedValue({ ...dashboard, learners: [] })
+    renderPage()
+    await screen.findByText('Moussa Ndiaye')
+    await screen.findByRole('option', { name: 'Dev Web - Dakar 2025' })
+    fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: 'Dev Web - Dakar 2025' } })
+    await screen.findByText('Aucun apprenant à prioriser')
+    fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: '' } })
+    await screen.findByText('Moussa Ndiaye')
+    await screen.findByRole('option', { name: 'Dev Web - Dakar 2025' })
+    expect(getLearners).toHaveBeenCalledTimes(2)
+  })
+
+  it('combine la cohorte, le risque et le tri sur les données de la cohorte', async () => {
+    getLearners.mockResolvedValue(dashboard)
+    getCohorts.mockResolvedValue(['Dev Web - Dakar 2025'])
+    getLearnersByCohort.mockResolvedValue({
+      ...dashboard,
+      learners: [
+        { ...dashboard.learners[0], id: 'RED-LOW', name: 'Rouge peu absent', riskLevel: 'rouge', absences: 1 },
+        { ...dashboard.learners[0], id: 'RED-HIGH', name: 'Rouge très absent', riskLevel: 'rouge', absences: 8 },
+        { ...dashboard.learners[1], id: 'ORANGE', name: 'Orange', riskLevel: 'orange', absences: 12 },
+      ],
+    })
+    renderPage()
+    await screen.findByText('Moussa Ndiaye')
+    fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: 'Dev Web - Dakar 2025' } })
+    await screen.findByText('Rouge peu absent')
+    fireEvent.change(screen.getByLabelText('Risque'), { target: { value: 'rouge' } })
+    fireEvent.change(screen.getByLabelText('Trier par'), { target: { value: 'absences' } })
+    expect([...document.querySelectorAll('.learner-card h3')].map(({ textContent }) => textContent)).toEqual(['Rouge très absent', 'Rouge peu absent'])
+    expect(getLearnersByCohort).toHaveBeenCalledTimes(1)
+  })
+
+  it('conserve la liste générale si le chargement des cohortes échoue', async () => {
+    getLearners.mockResolvedValue(dashboard)
+    getCohorts.mockRejectedValue(new Error('offline'))
+    renderPage()
+    expect(await screen.findByText('Moussa Ndiaye')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Impossible de charger les cohortes')
+  })
+
+  it('gère une erreur de chargement pour une cohorte et permet de revenir à toutes les cohortes', async () => {
+    getLearners.mockResolvedValue(dashboard)
+    getCohorts.mockResolvedValue(['Dev Web - Dakar 2025'])
+    getLearnersByCohort.mockRejectedValue({ status: 404 })
+    renderPage()
+    await screen.findByText('Moussa Ndiaye')
+    await screen.findByRole('option', { name: 'Dev Web - Dakar 2025' })
+    fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: 'Dev Web - Dakar 2025' } })
+    expect(await screen.findByText('Cette cohorte n’est plus disponible ou son suivi ne peut pas être chargé. Vous pouvez revenir à toutes les cohortes.')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: '' } })
+    expect(await screen.findByText('Moussa Ndiaye')).toBeInTheDocument()
   })
 })
