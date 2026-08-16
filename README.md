@@ -343,6 +343,41 @@ la génération des deux datasets, le suivi mentor (interventions, situations
 temporaires, causes, persistance JSON), les quatre états du réengagement et la
 restriction des cohortes par mentor.
 
+## Déploiement (Render)
+
+Le fichier `render.yaml` décrit le service. Sur Render : **New → Blueprint**,
+choisir le dépôt, la branche `dev-clean`, puis *Apply*.
+
+| Réglage | Valeur |
+|---|---|
+| Build | `pip install -r requirements.txt` |
+| Start | `uvicorn api.main:app --host 0.0.0.0 --port $PORT` |
+| Python | 3.12.8 |
+
+Une fois en ligne, la documentation interactive est sur `/docs` : n'importe qui
+peut tester l'API depuis son navigateur, sans rien installer.
+
+### Deux points à connaître
+
+**Le disque est éphémère.** Les interventions et situations temporaires sont
+écrites dans des fichiers JSON : elles sont **perdues au redémarrage** du
+service. Sur le plan gratuit, l'instance s'endort après 15 minutes d'inactivité
+— et le premier appel suivant met ~30 secondes à répondre, le temps du réveil.
+C'est acceptable pour une démonstration ; la persistance durable passera par une
+base de données.
+
+**Les datasets sont régénérés à chaque démarrage.** Les dates du dataset sont
+relatives au jour de génération : sans cela, une instance déployée vieillirait
+et afficherait tout le monde en rouge pour inactivité au bout de quelques jours.
+La variable `LEARNER_SUCCESS_REGENERER_AU_DEMARRAGE=1` déclenche la
+régénération ; elle est activée sur Render uniquement, jamais en local.
+
+### CORS
+
+Toutes les origines sont autorisées : le front est servi depuis une autre
+origine que l'API. Aucune donnée personnelle ni authentification par cookie
+n'est en jeu à ce stade.
+
 ## Limites connues
 
 - **`mentor_id` n'est pas authentifié** : c'est un paramètre de requête, pas une

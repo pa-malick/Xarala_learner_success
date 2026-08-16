@@ -1,0 +1,27 @@
+# Deploiement de l'API Learner Success sur Render.
+#
+# Le disque de Render est ephemere : les interventions et situations
+# temporaires enregistrees pendant la demonstration sont perdues au
+# redemarrage du service. C'est assume a ce stade (MVP de demonstration) ;
+# la persistance durable passera par une base de donnees.
+
+services:
+  - type: web
+    name: learner-success-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: dev-clean
+
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT
+
+    healthCheckPath: /
+
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      # Regenere les datasets a chaque demarrage : sans cela les dates
+      # vieillissent et tous les apprenants basculent en rouge.
+      - key: LEARNER_SUCCESS_REGENERER_AU_DEMARRAGE
+        value: "1"

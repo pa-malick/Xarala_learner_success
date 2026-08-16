@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import os
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Path, Query, status
+from fastapi.middleware.cors import CORSMiddleware
 
 from api.schemas import (
     ActivitePostInterventionOut,
@@ -39,7 +42,40 @@ from model.suivi import (
     SuiviRepository,
 )
 
+def _regenerer_datasets() -> None:
+    """Regenere les datasets synthetiques a partir du jour courant.
+
+    Les dates du dataset sont relatives au jour de generation : sans cela, une
+    instance deployee vieillit et finit par afficher tout le monde en rouge pour
+    inactivite. On regenere donc au demarrage, avec la meme graine, pour que la
+    demonstration publique reste representative.
+    """
+    from data import generate_dataset, generate_historique
+    from model import historique as historique_module
+    from model import loader
+
+    chemin_apprenants = loader.chemin_csv()
+    chemin_historique = historique_module.chemin_csv()
+
+    apprenants = generate_dataset.generer(seed=42)
+    generate_dataset.ecrire_csv(apprenants, chemin_apprenants)
+    generate_historique.ecrire_csv(
+        generate_historique.generer(apprenants, seed=42), chemin_historique
+    )
+
+    loader.vider_cache()
+    historique_module.vider_cache()
+
+
+@asynccontextmanager
+async def cycle_de_vie(app: FastAPI):
+    if os.environ.get("LEARNER_SUCCESS_REGENERER_AU_DEMARRAGE") == "1":
+        _regenerer_datasets()
+    yield
+
+
 app = FastAPI(
+    lifespan=cycle_de_vie,
     title="Learner Success",
     description=(
         "Systeme de scoring de risque des apprenants base sur des regles "
@@ -49,6 +85,18 @@ app = FastAPI(
         "donnees."
     ),
     version="0.2.0",
+)
+
+# L'API est consommee par un front servi depuis une autre origine (poste de dev
+# ou hebergement distinct) : sans CORS, le navigateur bloque tous les appels.
+# Aucune donnee personnelle ni authentification par cookie n'est en jeu a ce
+# stade, d'ou l'ouverture a toutes les origines.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
