@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { createIntervention } from '../../services/learnerSuccessApi'
 import { CURRENT_MENTOR_ID } from '../../config/currentMentor'
+import { INTERVENTION_CAUSES } from '../../utils/interventionCauses'
 
 const ACTIONS = [
   { value: 'appel', label: 'Appel' },
@@ -16,6 +17,7 @@ function errorMessage(error) {
 
 export default function InterventionForm({ learnerId, onCreated }) {
   const [typeAction, setTypeAction] = useState('')
+  const [cause, setCause] = useState('')
   const [note, setNote] = useState('')
   const [status, setStatus] = useState({ success: '', error: '' })
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -26,8 +28,9 @@ export default function InterventionForm({ learnerId, onCreated }) {
     setStatus({ success: '', error: '' })
     setIsSubmitting(true)
     try {
-      const intervention = await createIntervention(learnerId, CURRENT_MENTOR_ID, { type_action: typeAction, note })
+      const intervention = await createIntervention(learnerId, CURRENT_MENTOR_ID, { type_action: typeAction, cause, note })
       setTypeAction('')
+      setCause('')
       setNote('')
       setStatus({ success: 'Intervention enregistrée avec succès.', error: '' })
       onCreated(intervention)
@@ -46,6 +49,11 @@ export default function InterventionForm({ learnerId, onCreated }) {
         <select id="intervention-type" value={typeAction} onChange={(event) => setTypeAction(event.target.value)} required disabled={isSubmitting}>
           <option value="">Sélectionner une action</option>
           {ACTIONS.map((action) => <option key={action.value} value={action.value}>{action.label}</option>)}
+        </select>
+        <label htmlFor="intervention-cause">Cause identifiée <span className="form-optional">(facultative)</span></label>
+        <select id="intervention-cause" value={cause} onChange={(event) => setCause(event.target.value)} disabled={isSubmitting}>
+          <option value="">Aucune cause renseignée</option>
+          {INTERVENTION_CAUSES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
         </select>
         <label htmlFor="intervention-note">Note <span className="form-optional">(facultative)</span></label>
         <textarea id="intervention-note" value={note} onChange={(event) => setNote(event.target.value)} disabled={isSubmitting} rows="3" />

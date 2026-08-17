@@ -87,13 +87,24 @@ describe('getRecentActivity', () => {
 })
 
 describe('interventions', () => {
-  it('crée une intervention avec le mentor en query, sans date ni auteur dans le body', async () => {
+  it('crée une intervention avec cause et note, avec le mentor en query', async () => {
     const payload = { intervention_id: 'INT1', type_action: 'appel' }
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => payload })
-    await expect(createIntervention('APP 1', 'papa.malick', { type_action: 'appel', note: 'Injoignable' })).resolves.toEqual(payload)
+    await expect(createIntervention('APP 1', 'papa.malick', { type_action: 'appel', cause: 'technique', note: 'Injoignable' })).resolves.toEqual(payload)
     expect(fetchMock).toHaveBeenCalledWith('/api/apprenants/APP%201/interventions?mentor_id=papa.malick', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type_action: 'appel', note: 'Injoignable' }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type_action: 'appel', cause: 'technique', note: 'Injoignable' }),
     })
+    fetchMock.mockRestore()
+  })
+
+  it.each([
+    ['une cause seule', { type_action: 'entretien', cause: 'financiere' }, { type_action: 'entretien', cause: 'financiere' }],
+    ['une note seule', { type_action: 'appel', note: 'Rappeler lundi' }, { type_action: 'appel', note: 'Rappeler lundi' }],
+    ['ni cause ni note', { type_action: 'appel' }, { type_action: 'appel' }],
+  ])('accepte %s sans ajouter de champ vide', async (_label, input, expectedBody) => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => ({ intervention_id: 'INT1' }) })
+    await createIntervention('APP1', 'papa.malick', input)
+    expect(fetchMock).toHaveBeenCalledWith('/api/apprenants/APP1/interventions?mentor_id=papa.malick', expect.objectContaining({ body: JSON.stringify(expectedBody) }))
     fetchMock.mockRestore()
   })
 

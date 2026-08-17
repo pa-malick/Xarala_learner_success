@@ -61,7 +61,7 @@ export async function createIntervention(id, mentorId, payload) {
   return request(`/apprenants/${encodeURIComponent(id)}/interventions?mentor_id=${encodeURIComponent(mentorId)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ type_action: payload.type_action, ...(payload.note ? { note: payload.note } : {}) }),
+    body: JSON.stringify({ type_action: payload.type_action, ...(payload.cause ? { cause: payload.cause } : {}), ...(payload.note ? { note: payload.note } : {}) }),
   })
 }
 
