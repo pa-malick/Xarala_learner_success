@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getInterventions } from '../../services/learnerSuccessApi'
+import { formatInterventionCause } from '../../utils/interventionCauses'
 
 function formatAction(action) {
   return action.charAt(0).toUpperCase() + action.slice(1)
@@ -26,7 +27,7 @@ export default function InterventionHistory({ learnerId, refreshToken }) {
       {interventions === null && !error && <p className="activity-status">Chargement de l’historique…</p>}
       {error && <><p className="activity-status">Impossible de charger l’historique des interventions.</p><button className="retry-button" type="button" onClick={loadInterventions}>Réessayer</button></>}
       {interventions?.length === 0 && <div className="intervention-history__empty" role="status"><p>Aucune intervention enregistrée pour cet apprenant.</p><span>Les prochaines actions du mentor apparaîtront ici.</span></div>}
-      {interventions?.length > 0 && <ul className="intervention-list">{interventions.map((intervention) => <li key={intervention.intervention_id} className="intervention-item"><div><h3>{formatAction(intervention.type_action)}</h3><p>{formatDate(intervention.date)} · {intervention.auteur}</p>{intervention.note && <p className="intervention-item__note">{intervention.note}</p>}</div></li>)}</ul>}
+      {interventions?.length > 0 && <ul className="intervention-list">{interventions.map((intervention) => <li key={intervention.intervention_id} className="intervention-item"><div><h3>{formatAction(intervention.type_action)}</h3><p>{formatDate(intervention.date)} · {intervention.auteur}</p>{intervention.cause != null && <p className="intervention-item__cause">Cause : {formatInterventionCause(intervention.cause)}</p>}{intervention.note != null && <p className="intervention-item__note">Note : {intervention.note}</p>}</div></li>)}</ul>}
     </section>
   )
 }
