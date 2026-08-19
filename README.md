@@ -9,8 +9,13 @@ S'y ajoute le **suivi mentor** : consulter l'évolution récente d'un apprenant,
 enregistrer les interventions menées, signaler une situation temporaire, et
 vérifier si l'activité repart après l'intervention.
 
-Pas de base de données : les données d'activité sont lues depuis des CSV, le
-suivi mentor est persisté en JSON.
+Chaque mentor **se connecte** avec un mot de passe et ne voit que les cohortes
+qui lui sont attribuées.
+
+**Deux modes de stockage.** Avec `DATABASE_URL`, tout vit dans PostgreSQL.
+Sans elle, l'API lit les CSV et écrit le suivi en JSON, exactement comme avant.
+Le repli n'est pas un reliquat : sur le plan gratuit de Render une base expire
+au bout de 30 jours, et une démonstration ne doit pas en dépendre.
 
 > **Périmètre de cette branche : backend uniquement.** Le tableau de bord
 > (React + Vite) vit sur une autre lignée du dépôt et n'est pas inclus ici.
@@ -22,7 +27,7 @@ learner-success/
 ├── data/
 │   ├── apprenants.csv          # dataset synthétique de 50 apprenants
 │   ├── historique.csv          # activité quotidienne sur 30 jours
-│   ├── mentors.csv             # mentors et cohortes attribuées
+│   ├── mentors.csv             # mentors, cohortes attribuées, mot de passe haché
 │   ├── generate_dataset.py     # génération du dataset (seed fixe)
 │   ├── generate_historique.py  # génération de l'historique (seed fixe)
 │   ├── interventions.json      # suivi mentor (créé à l'exécution)
@@ -31,13 +36,21 @@ learner-success/
 │   ├── scoring.py              # règles de scoring + justifications
 │   ├── loader.py               # lecture / validation du CSV (pandas)
 │   ├── repository.py           # apprenants enrichis de leur score
-│   ├── mentors.py              # association mentors → cohortes
+│   ├── mentors.py              # association mentors → cohortes + connexion
+│   ├── auth.py                 # mots de passe hachés et jetons signés
 │   ├── historique.py           # activité quotidienne + résumés
 │   ├── suivi.py                # interventions et situations temporaires
 │   └── reengagement.py         # comparaison avant / après intervention
 ├── api/
 │   ├── main.py                 # endpoints FastAPI
 │   └── schemas.py              # schémas Pydantic des réponses
+├── outils/
+│   └── creer_mentor.py         # création de compte mentor (ligne de commande)
+├── db/
+│   ├── schema.sql              # schéma PostgreSQL + fonction d'indicateurs
+│   ├── connexion.py            # pool, DATABASE_URL, création du schéma
+│   ├── importer.py             # chargement des CSV / JSON dans la base
+│   └── repositories.py         # dépôts PostgreSQL (mêmes interfaces que model/)
 ├── tests/                      # tests unitaires (pytest)
 ├── pytest.ini                  # pythonpath + testpaths
 ├── requirements.txt
@@ -337,11 +350,15 @@ set LEARNER_SUCCESS_MENTORS=C:\chemin\vers\mentors.csv
 python -m pytest
 ```
 
-150 tests couvrent les règles de scoring (chaque seuil et ses limites), les
+**217 tests** couvrent les règles de scoring (chaque seuil et ses limites), les
 endpoints (via `TestClient`, sur un dataset figé à une date de référence fixe),
 la génération des deux datasets, le suivi mentor (interventions, situations
-temporaires, causes, persistance JSON), les quatre états du réengagement et la
-restriction des cohortes par mentor.
+temporaires, causes, persistance JSON), les quatre états du réengagement, la
+restriction des cohortes par mentor, l'authentification (mots de passe, jetons,
+routes protégées) et la création de compte.
+
+**40 tests de plus** avec une base de test (voir plus bas), soit **257** —
+sinon ils sont ignorés, pas échoués.
 
 ## Déploiement (Render)
 
@@ -375,24 +392,171 @@ régénération ; elle est activée sur Render uniquement, jamais en local.
 ### CORS
 
 Toutes les origines sont autorisées : le front est servi depuis une autre
-origine que l'API. Aucune donnée personnelle ni authentification par cookie
-n'est en jeu à ce stade.
+origine que l'API. L'identité voyage dans un en-tête `Authorization`, jamais
+dans un cookie : le navigateur n'ajoute donc rien de lui-même, et
+`allow_credentials` reste à `false`.
+
+### Le secret de signature
+
+`LEARNER_SUCCESS_SECRET` signe les jetons. Sur Render, Render le génère
+(`generateValue: true`) et il n'apparaît nulle part dans le dépôt. **En local,
+la variable est absente** : l'API retombe alors sur un secret de développement
+et l'affiche au démarrage. C'est voulu, et c'est à ne jamais faire en ligne :
+qui lit le dépôt peut forger un jeton valide.
+
+Changer le secret invalide tous les jetons déjà émis — les mentors connectés
+devront se reconnecter.
+
+## Authentification
+
+Toutes les routes de données exigent un jeton. Sans en-tête `Authorization`,
+l'API répond **401** et ne laisse sortir aucune donnée.
+
+```bash
+# 1. Se connecter
+curl -X POST http://127.0.0.1:8000/auth/login \
+     -H "Content-Type: application/json" \
+     -d '{"mentor_id": "papa.malick", "mot_de_passe": "xarala2026"}'
+# -> {"access_token": "eyJ...", "token_type": "bearer", "expires_in": 43200,
+#     "mentor": {"mentor_id": "papa.malick", "nom": "...", "cohortes": [...]}}
+
+# 2. Appeler l'API avec le jeton
+curl -H "Authorization: Bearer eyJ..." http://127.0.0.1:8000/apprenants
+```
+
+| Route | Rôle |
+|---|---|
+| `POST /auth/login` | Échange identifiant + mot de passe contre un jeton (12 h) |
+| `GET /auth/moi` | Décrit le mentor du jeton — sert au front à vérifier une session stockée |
+
+**Comptes de démonstration.** Les quatre mentors de `data/mentors.csv` partagent
+le mot de passe `xarala2026`. Le mot de passe n'est jamais stocké : seul son
+hachage bcrypt figure dans le CSV. Ce sont des comptes de démonstration sur un
+dataset synthétique — aucun compte réel n'est concerné.
+
+### Créer un compte mentor
+
+Il n'y a **pas de route d'inscription**, et c'est délibéré : un compte mentor
+donne accès aux données d'apprenants réels, il se donne, il ne se prend pas.
+Les comptes se créent avec un script — donc uniquement par quelqu'un qui a déjà
+accès au serveur ou au dépôt. Aucune route exposée, aucune surface d'attaque
+ajoutée.
+
+```bash
+# Interactif : le script pose les questions
+python -m outils.creer_mentor
+
+# Ou tout d'un coup, avec un mot de passe tiré au hasard
+python -m outils.creer_mentor --identifiant fatou.sarr --nom "Fatou Sarr"                               --cohortes "Data Analyse - Dakar 2025" --generer
+
+# Mot de passe oublié
+python -m outils.creer_mentor --reinitialiser fatou.sarr --generer
+```
+
+`--generer` affiche le mot de passe **une seule fois**, à transmettre au
+mentor. C'est le mode conseillé : `--mot-de-passe` laisse le mot de passe dans
+l'historique du terminal. L'un des deux est obligatoire dès que le script
+reçoit des arguments — il ne pose de questions que lancé seul.
+
+Le script écrit là où l'API lit — PostgreSQL si `DATABASE_URL` est définie,
+`data/mentors.csv` sinon — et le dit avant d'écrire. Pas besoin de redémarrer
+l'API : le référentiel est relu dès que le fichier change.
+
+### Ce que le jeton garantit
+
+- **L'auteur d'une intervention n'est plus déclaratif.** Il vient du jeton, pas
+  de l'URL ni du corps : personne ne peut signer une intervention au nom d'un
+  autre mentor.
+- **La restriction porte sur la fiche, pas seulement sur la liste.** Chaque
+  route d'un apprenant vérifie sa cohorte : connaître un identifiant ne suffit
+  plus à ouvrir la fiche. Une cohorte non attribuée renvoie **403**, qu'elle
+  existe ou non — on ne révèle pas ce qui existe à qui n'y a pas droit.
+- **Un identifiant inconnu et un mauvais mot de passe donnent le même 401**, au
+  même mot près : la réponse n'apprend pas quels comptes existent.
 
 ## Limites connues
 
-- **`mentor_id` n'est pas authentifié** : c'est un paramètre de requête, pas une
-  identité vérifiée. N'importe quel appelant peut se déclarer n'importe quel
-  mentor, ou simplement omettre le paramètre pour lever la restriction. La
-  chaîne mentor → cohorte → apprenant est en place et testée, mais elle ne
-  devient une vraie frontière de sécurité qu'une fois `mentor_id` remplacé par
-  un jeton signé et rendu obligatoire.
-- **`GET /apprenants` retourne tout le monde**, verts compris ; c'est le filtre
-  `?score=` ou le front qui restreint aux apprenants signalés.
+- **Pas de révocation.** Un jeton reste valable jusqu'à son expiration (12 h) ;
+  se déconnecter l'efface du navigateur mais ne l'invalide pas côté serveur.
+  Seul un changement de `LEARNER_SUCCESS_SECRET` invalide tous les jetons d'un
+  coup.
+- **Pas de gestion de compte dans l'interface.** Créer un mentor ou remettre
+  un mot de passe passe par `outils/creer_mentor.py`, en ligne de commande. Un mentor
+  ne peut pas changer son propre mot de passe depuis l'application.
+- **`GET /apprenants` retourne tout le monde** des cohortes du mentor, verts
+  compris ; c'est le filtre `?score=` ou le front qui restreint aux apprenants
+  signalés.
+- **En base, le dataset de démonstration vieillit.** Sans base, les CSV sont
+  régénérés à chaque démarrage pour que les dates restent fraîches. Avec une
+  base, les données sont réelles et ne bougent plus : un dataset synthétique
+  importé finit donc par afficher tout le monde en rouge pour inactivité.
+  Rejouer `python -m db.importer --vider` remet les compteurs à zéro.
+
+## PostgreSQL
+
+```bash
+# 1. Une base (ici en local, jetable)
+docker run -d --name learner-success-pg -p 55433:5432 \
+    -e POSTGRES_PASSWORD=test -e POSTGRES_DB=learner_success postgres:16
+
+export DATABASE_URL=postgresql://postgres:test@127.0.0.1:55433/learner_success
+
+# 2. Schéma + chargement du dataset
+python -m db.importer --vider
+
+# 3. L'API bascule toute seule
+uvicorn api.main:app --reload
+```
+
+Retirer `DATABASE_URL` suffit à revenir aux CSV. Aucun autre changement : les
+dépôts PostgreSQL exposent exactement les méthodes de leurs équivalents dans
+`model/`, et ni l'API ni le moteur de scoring ne savent lequel ils utilisent.
+
+### Ce que le schéma ne stocke pas
+
+Absences, connexions, progression et projets livrés **ne sont pas des
+colonnes** : ils se recalculent à chaque lecture, depuis `presence`,
+`connexion`, `module_termine` et `livrable`.
+
+```sql
+-- Les indicateurs à une date donnée
+SELECT * FROM indicateurs_apprenant(DATE '2026-08-15');
+
+-- Raccourci : les indicateurs du jour
+SELECT * FROM apprenant_indicateurs;
+```
+
+La fonction prend la date de référence en argument plutôt que d'appeler
+`CURRENT_DATE` : sans cela, impossible de rejouer un calcul à une date passée,
+ni de tester sur un jeu de données figé.
+
+Le détail du modèle et les raisons de chaque choix sont dans
+[`MODELE_DE_DONNEES.md`](MODELE_DE_DONNEES.md).
+
+### L'import reconstitue les faits
+
+Les CSV portent des données **déjà agrégées** (`nb_absences`, progression en
+%), alors que le schéma ne stocke que la saisie. `db/importer.py` fait donc le
+chemin inverse : une séance par cohorte et par jour, une ligne de `connexion`
+par connexion, un `module_termine` par point de progression.
+
+Une seule perte de précision, et elle est propre au dataset synthétique : la
+progression du CSV a des décimales (`25.6 %`), alors qu'un module vaut 1 % —
+elle est donc arrondie à l'entier. Sur des données réelles la question ne se
+pose pas : la progression *est* un nombre de modules terminés.
+
+### Tester avec une vraie base
+
+```bash
+export LEARNER_SUCCESS_TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:55433/learner_success_test
+pytest
+```
+
+Sans cette variable, `tests/test_postgresql.py` est ignoré et le reste de la
+suite tourne normalement.
 
 ## Prochaines étapes possibles
 
-- Persistance en base (PostgreSQL) à la place des CSV et des fichiers JSON
-- Authentification réelle des mentors (jeton signé) rendant `mentor_id` obligatoire
 - Historisation des scores pour suivre l'évolution du risque dans le temps
 - Alertes automatiques vers les coachs pour les apprenants passés en rouge
 - Pondération des critères plutôt qu'une règle « le premier déclenché gagne »

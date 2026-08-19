@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.conftest import entete_mentor
+
 from model.suivi import (
     AucuneSituationOuverte,
     SituationDejaOuverte,
@@ -14,7 +16,9 @@ from model.suivi import (
     TypeAction,
 )
 
-MENTOR = {"mentor_id": "papa.malick"}
+# Le client de test porte deja le jeton de papa.malick : plus rien a passer
+# dans l'URL. Cet en-tete sert aux tests qui changent de mentor.
+AUTRE_MENTOR = entete_mentor("mono.cohorte")
 
 
 # --- Modele : interventions --------------------------------------------------
@@ -139,7 +143,6 @@ def test_cloture_sans_situation_ouverte(suivi: SuiviRepository):
 def test_post_intervention(client: TestClient):
     reponse = client.post(
         "/apprenants/APP001/interventions",
-        params=MENTOR,
         json={"type_action": "appel", "note": "Message laisse a sa soeur."},
     )
     assert reponse.status_code == 201
@@ -151,36 +154,43 @@ def test_post_intervention(client: TestClient):
     assert corps["intervention_id"]
 
 
-def test_auteur_vient_du_mentor_pas_du_corps(client: TestClient):
-    """Le corps ne peut pas usurper l'auteur : seul mentor_id fait foi."""
+def test_auteur_vient_du_jeton_pas_du_corps(client: TestClient):
+    """Le corps ne peut pas usurper l'auteur : seul le jeton fait foi."""
     corps = client.post(
         "/apprenants/APP001/interventions",
-        params={"mentor_id": "vrai.mentor"},
         json={"type_action": "appel", "auteur": "imposteur"},
     ).json()
-    assert corps["auteur"] == "vrai.mentor"
+    assert corps["auteur"] == "papa.malick"
+
+
+def test_auteur_suit_le_jeton_utilise(client: TestClient):
+    """Changer de jeton change l'auteur enregistre, sans rien changer d'autre."""
+    corps = client.post(
+        "/apprenants/APP001/interventions",
+        headers=AUTRE_MENTOR,
+        json={"type_action": "appel"},
+    ).json()
+    assert corps["auteur"] == "mono.cohorte"
 
 
 def test_date_horodatee_automatiquement(client: TestClient):
     corps = client.post(
         "/apprenants/APP001/interventions",
-        params=MENTOR,
         json={"type_action": "entretien"},
     ).json()
     assert corps["date"] is not None
 
 
-def test_mentor_id_obligatoire(client: TestClient):
-    reponse = client.post(
+def test_jeton_obligatoire_pour_enregistrer(client_anonyme: TestClient):
+    reponse = client_anonyme.post(
         "/apprenants/APP001/interventions", json={"type_action": "appel"}
     )
-    assert reponse.status_code == 422
+    assert reponse.status_code == 401
 
 
 def test_type_action_invalide(client: TestClient):
     reponse = client.post(
         "/apprenants/APP001/interventions",
-        params=MENTOR,
         json={"type_action": "sms"},
     )
     assert reponse.status_code == 422
@@ -190,7 +200,6 @@ def test_type_action_invalide(client: TestClient):
 def test_types_action_du_mvp_acceptes(client: TestClient, type_action: str):
     reponse = client.post(
         "/apprenants/APP001/interventions",
-        params=MENTOR,
         json={"type_action": type_action},
     )
     assert reponse.status_code == 201
@@ -199,7 +208,6 @@ def test_types_action_du_mvp_acceptes(client: TestClient, type_action: str):
 def test_intervention_sur_apprenant_inconnu(client: TestClient):
     reponse = client.post(
         "/apprenants/APP999/interventions",
-        params=MENTOR,
         json={"type_action": "appel"},
     )
     assert reponse.status_code == 404
@@ -208,7 +216,6 @@ def test_intervention_sur_apprenant_inconnu(client: TestClient):
 def test_get_interventions_apres_creation(client: TestClient):
     client.post(
         "/apprenants/APP001/interventions",
-        params=MENTOR,
         json={"type_action": "appel", "note": "Premier contact"},
     )
     corps = client.get("/apprenants/APP001/interventions").json()
@@ -235,7 +242,6 @@ def test_get_interventions_vide(client: TestClient):
 def test_causes_du_mvp_acceptees(client: TestClient, cause: str):
     reponse = client.post(
         "/apprenants/APP001/interventions",
-        params=MENTOR,
         json={"type_action": "entretien", "cause": cause},
     )
     assert reponse.status_code == 201
@@ -245,7 +251,6 @@ def test_causes_du_mvp_acceptees(client: TestClient, cause: str):
 def test_cause_invalide_refusee(client: TestClient):
     reponse = client.post(
         "/apprenants/APP001/interventions",
-        params=MENTOR,
         json={"type_action": "entretien", "cause": "meteo"},
     )
     assert reponse.status_code == 422
@@ -254,7 +259,6 @@ def test_cause_invalide_refusee(client: TestClient):
 def test_cause_seule(client: TestClient):
     corps = client.post(
         "/apprenants/APP001/interventions",
-        params=MENTOR,
         json={"type_action": "entretien", "cause": "financiere"},
     ).json()
     assert corps["cause"] == "financiere"
@@ -264,7 +268,6 @@ def test_cause_seule(client: TestClient):
 def test_note_seule(client: TestClient):
     corps = client.post(
         "/apprenants/APP001/interventions",
-        params=MENTOR,
         json={"type_action": "appel", "note": "Rappeler lundi"},
     ).json()
     assert corps["cause"] is None
@@ -274,7 +277,6 @@ def test_note_seule(client: TestClient):
 def test_cause_et_note_ensemble(client: TestClient):
     corps = client.post(
         "/apprenants/APP001/interventions",
-        params=MENTOR,
         json={
             "type_action": "entretien",
             "cause": "technique",
@@ -289,7 +291,6 @@ def test_ni_cause_ni_note(client: TestClient):
     """Un appel sans reponse : rien a qualifier, mais la trace existe."""
     corps = client.post(
         "/apprenants/APP001/interventions",
-        params=MENTOR,
         json={"type_action": "appel"},
     ).json()
     assert corps["cause"] is None
@@ -300,7 +301,6 @@ def test_ni_cause_ni_note(client: TestClient):
 def test_cause_persistee_dans_l_historique(client: TestClient):
     client.post(
         "/apprenants/APP001/interventions",
-        params=MENTOR,
         json={"type_action": "entretien", "cause": "familiale", "note": "Deuil"},
     )
     intervention = client.get("/apprenants/APP001/interventions").json()[

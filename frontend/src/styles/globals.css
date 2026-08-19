@@ -18,6 +18,10 @@ button { font: inherit; }
 .app-header__content { align-items: center; display: flex; gap: 1rem; margin: 0 auto; max-width: 1200px; min-height: 4rem; padding: 0 1.5rem; }
 .app-header__brand { color: #18212f; font-size: .95rem; font-weight: 700; }
 .app-header__section { border-left: 1px solid #dce2ea; color: #526071; font-size: .9rem; padding-left: 1rem; }
+.app-header__mentor { align-items: center; display: flex; gap: .75rem; margin-left: auto; }
+.app-header__mentor-name { color: #18212f; font-size: .9rem; font-weight: 700; }
+.app-header__logout { background: #fff; border: 1px solid #b9c5d3; border-radius: .4rem; color: #526071; cursor: pointer; font-size: .85rem; padding: .4rem .7rem; }
+.app-header__logout:hover { background: #edf1f5; color: #18212f; }
 
 .page-container { margin: 0 auto; max-width: 1200px; padding: 3rem 1.5rem; }
 .page-intro { max-width: 44rem; }
@@ -147,12 +151,20 @@ h2 { font-size: 1.25rem; letter-spacing: -.015em; margin: 0 0 .35rem; }
 .learner-card__metrics dd { font-size: 1rem; font-weight: 700; margin: 0; }
 .learner-card__link, .retry-button { color: #215b2a; font-size: .9rem; font-weight: 700; }
 .learner-card__link:hover { text-decoration: underline; }
+.login { background: #fff; border: 1px solid #dce2ea; border-radius: .75rem; margin: 0 auto; max-width: 28rem; padding: 2rem; }
+.login-form { display: grid; gap: .55rem; margin-top: 1.5rem; }
+.login-form label { font-size: .9rem; font-weight: 700; margin-top: .4rem; }
+.login-form input { background: #fff; border: 1px solid #b9c5d3; border-radius: .4rem; color: #18212f; font: inherit; padding: .65rem .7rem; width: 100%; }
+.login-form .intervention-submit { justify-self: stretch; text-align: center; }
+
 .retry-button { background: #fff; border: 1px solid #386641; border-radius: .4rem; cursor: pointer; margin-top: 1rem; padding: .55rem .8rem; }
 .retry-button:hover { background: #edf6ee; }
 
 @media (max-width: 760px) {
   .page-container { padding: 2rem 1rem; }
-  .app-header__content { padding: 0 1rem; }
+  .app-header__content { flex-wrap: wrap; gap: .6rem; padding: .6rem 1rem; }
+  .app-header__mentor { margin-left: 0; width: 100%; }
+  .login { padding: 1.5rem; }
   .summary, .learner-card__metrics, .activity-groups, .reengagement-observation, .reengagement-signals { grid-template-columns: 1fr; }
   .section-heading { align-items: flex-start; flex-direction: column; }
   .detail-intro__heading { flex-direction: column; }

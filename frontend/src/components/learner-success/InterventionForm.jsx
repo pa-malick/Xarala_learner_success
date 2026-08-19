@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { createIntervention } from '../../services/learnerSuccessApi'
-import { CURRENT_MENTOR_ID } from '../../config/currentMentor'
 import { INTERVENTION_CAUSES } from '../../utils/interventionCauses'
 
 const ACTIONS = [
@@ -28,7 +27,7 @@ export default function InterventionForm({ learnerId, onCreated }) {
     setStatus({ success: '', error: '' })
     setIsSubmitting(true)
     try {
-      const intervention = await createIntervention(learnerId, CURRENT_MENTOR_ID, { type_action: typeAction, cause, note })
+      const intervention = await createIntervention(learnerId, { type_action: typeAction, cause, note })
       setTypeAction('')
       setCause('')
       setNote('')

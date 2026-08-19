@@ -2,9 +2,10 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LearnerDetailPage from './LearnerDetailPage'
+import { AuthProvider } from '../auth/AuthProvider'
 import { closeTemporarySituation, createIntervention, createTemporarySituation, getInterventions, getLearnerById, getRecentActivity, getReengagement, getTemporarySituation } from '../services/learnerSuccessApi'
 
-vi.mock('../services/learnerSuccessApi', () => ({ getLearnerById: vi.fn(), getRecentActivity: vi.fn(), createIntervention: vi.fn(), getInterventions: vi.fn(), getReengagement: vi.fn(), getTemporarySituation: vi.fn(), createTemporarySituation: vi.fn(), closeTemporarySituation: vi.fn() }))
+vi.mock('../services/learnerSuccessApi', () => ({ getLearnerById: vi.fn(), getRecentActivity: vi.fn(), createIntervention: vi.fn(), getInterventions: vi.fn(), getReengagement: vi.fn(), getTemporarySituation: vi.fn(), createTemporarySituation: vi.fn(), closeTemporarySituation: vi.fn(), getCurrentMentor: vi.fn(), login: vi.fn(), logout: vi.fn() }))
 
 const learner = {
   id: 'APP1',
@@ -27,8 +28,11 @@ const activity = {
 
 const reengagement = { etat: 'aucune_intervention', signaux: [] }
 
+// L'en-tete lit la session : sans le fournisseur, la page ne peut pas rendre.
+// Aucun jeton n'est stocke ici, donc AuthProvider demarre anonyme et
+// n'appelle pas le serveur.
 function renderPage() {
-  return render(<MemoryRouter initialEntries={['/learner-success/learners/APP1']}><Routes><Route path="/learner-success/learners/:learnerId" element={<LearnerDetailPage />} /></Routes></MemoryRouter>)
+  return render(<AuthProvider><MemoryRouter initialEntries={['/learner-success/learners/APP1']}><Routes><Route path="/learner-success/learners/:learnerId" element={<LearnerDetailPage />} /></Routes></MemoryRouter></AuthProvider>)
 }
 
 beforeEach(() => { getInterventions.mockResolvedValue([]) })
@@ -72,6 +76,16 @@ describe('LearnerDetailPage', () => {
     screen.getByRole('button', { name: 'Réessayer' }).click()
     await waitFor(() => expect(screen.getByText('Moussa Ndiaye')).toBeInTheDocument())
     expect(getLearnerById).toHaveBeenCalledTimes(2)
+  })
+
+  it('affiche un refus explicite pour un apprenant hors de ses cohortes', async () => {
+    // Le serveur repond 403 : reessayer echouerait toujours, on ne le propose
+    // donc pas. Le message dit la vraie raison plutot qu'une panne imaginaire.
+    getLearnerById.mockRejectedValue({ status: 403 })
+    renderPage()
+    expect(await screen.findByText('Apprenant hors de vos cohortes')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Retour à Learner Success' })).toHaveAttribute('href', '/learner-success')
   })
 
   it('affiche un état dédié lorsque l’apprenant est inconnu', async () => {
@@ -120,7 +134,8 @@ describe('LearnerDetailPage', () => {
     fireEvent.change(within(screen.getByRole('heading', { name: 'Enregistrer une intervention' }).closest('section')).getByLabelText(/Note/), { target: { value: 'Injoignable' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer l’intervention' }))
     expect(await screen.findByText('Intervention enregistrée avec succès.')).toBeInTheDocument()
-    expect(createIntervention).toHaveBeenCalledWith('APP1', 'papa.malick', { type_action: 'appel', cause: 'technique', note: 'Injoignable' })
+    // L'auteur ne fait plus partie de l'appel : le serveur le lit dans le jeton.
+    expect(createIntervention).toHaveBeenCalledWith('APP1', { type_action: 'appel', cause: 'technique', note: 'Injoignable' })
     expect(screen.getByLabelText('Type d’intervention')).toHaveValue('')
     expect(screen.getByLabelText(/Cause identifiée/)).toHaveValue('')
     expect(within(screen.getByRole('heading', { name: 'Enregistrer une intervention' }).closest('section')).getByLabelText(/Note/)).toHaveValue('')

@@ -3,19 +3,23 @@
 from __future__ import annotations
 
 import os
+import warnings
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Path, Query, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from api.schemas import (
     ActivitePostInterventionOut,
     ActiviteRecenteOut,
     ApprenantDetailOut,
     CohortesOut,
+    ConnexionIn,
     InterventionIn,
     InterventionOut,
+    JetonOut,
     ListeApprenantsCohorteOut,
     ListeApprenantsOut,
     ListeInterventionsOut,
@@ -26,13 +30,15 @@ from api.schemas import (
     SituationTemporaireOut,
     SuiviSituationsOut,
 )
+from db import connexion as base_de_donnees
+from model import auth
 from model import reengagement as moteur_reengagement
 from model.historique import (
     PERIODE_RECENTE_JOURS,
     HistoriqueRepository,
     resumer,
 )
-from model.mentors import MentorIntrouvable, MentorRepository
+from model.mentors import IdentifiantsInvalides, Mentor, MentorRepository
 from model.repository import ApprenantRepository
 from model.scoring import Score
 from model.suivi import (
@@ -69,8 +75,23 @@ def _regenerer_datasets() -> None:
 
 @asynccontextmanager
 async def cycle_de_vie(app: FastAPI):
-    if os.environ.get("LEARNER_SUCCESS_REGENERER_AU_DEMARRAGE") == "1":
+    if base_de_donnees.est_configuree():
+        # Le schema est idempotent : l'appliquer au demarrage evite une etape
+        # de migration manuelle a chaque deploiement.
+        base_de_donnees.creer_schema()
+    elif os.environ.get("LEARNER_SUCCESS_REGENERER_AU_DEMARRAGE") == "1":
+        # Sans base, les dates du dataset vieillissent et tout le monde finit
+        # en rouge : on regenere. En base, les donnees sont reelles.
         _regenerer_datasets()
+    if not auth.secret_configure():
+        # Sans secret propre, quiconque connait le depot peut forger un
+        # jeton valide. Acceptable en local, jamais en ligne.
+        warnings.warn(
+            f"{auth.VARIABLE_SECRET} n'est pas defini : les jetons sont signes "
+            "avec le secret de developpement.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
     yield
 
 
@@ -81,16 +102,17 @@ app = FastAPI(
         "Systeme de scoring de risque des apprenants base sur des regles "
         "explicites (assiduite, connexions, progression), complete du suivi "
         "mentor : interventions, situations temporaires et reengagement. "
-        "Donnees lues depuis des CSV, suivi persiste en JSON, sans base de "
-        "donnees."
+        "Toutes les routes de donnees exigent un jeton obtenu via "
+        "POST /auth/login : le mentor connecte ne voit que ses cohortes."
     ),
     version="0.2.0",
 )
 
 # L'API est consommee par un front servi depuis une autre origine (poste de dev
 # ou hebergement distinct) : sans CORS, le navigateur bloque tous les appels.
-# Aucune donnee personnelle ni authentification par cookie n'est en jeu a ce
-# stade, d'ou l'ouverture a toutes les origines.
+# L'authentification passe par un en-tete Authorization, pas par un cookie :
+# `allow_credentials=False` suffit, et le navigateur n'ajoute donc de lui-meme
+# aucune identite aux appels vers cette origine.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -100,98 +122,119 @@ app.add_middleware(
 )
 
 
-def get_repository() -> ApprenantRepository:
+# Un seul aiguillage pour les quatre depots : `DATABASE_URL` presente, on lit
+# PostgreSQL ; absente, on lit les CSV et les JSON comme avant. Le repli n'est
+# pas un reliquat -- sur le plan gratuit de Render une base expire au bout de
+# 30 jours, et une demonstration ne doit pas dependre de cela.
+#
+# Les deux familles de depots exposent les memes methodes : l'API ne sait pas
+# laquelle elle utilise, et le moteur de scoring non plus.
+
+
+def _en_base() -> bool:
+    return base_de_donnees.est_configuree()
+
+
+def get_repository():
     """Dependance injectable : surchargeable dans les tests."""
+    if _en_base():
+        from db.repositories import ApprenantRepositoryPG
+
+        return ApprenantRepositoryPG()
     return ApprenantRepository()
 
 
-def get_historique() -> HistoriqueRepository:
+def get_historique():
+    if _en_base():
+        from db.repositories import HistoriqueRepositoryPG
+
+        return HistoriqueRepositoryPG()
     return HistoriqueRepository()
 
 
-def get_suivi() -> SuiviRepository:
+def get_suivi():
+    if _en_base():
+        from db.repositories import SuiviRepositoryPG
+
+        return SuiviRepositoryPG()
     return SuiviRepository()
 
 
-def get_mentors() -> MentorRepository:
+def get_mentors():
+    if _en_base():
+        from db.repositories import MentorRepositoryPG
+
+        return MentorRepositoryPG()
     return MentorRepository()
 
 
-Repo = Annotated[ApprenantRepository, Depends(get_repository)]
-Historique = Annotated[HistoriqueRepository, Depends(get_historique)]
-Suivi = Annotated[SuiviRepository, Depends(get_suivi)]
-Mentors = Annotated[MentorRepository, Depends(get_mentors)]
+schema_jeton = HTTPBearer(
+    description="Jeton obtenu via POST /auth/login, en-tete `Authorization: Bearer ...`"
+)
+
+
+def mentor_connecte(
+    mentors: Annotated[Any, Depends(get_mentors)],
+    identifiants: Annotated[HTTPAuthorizationCredentials, Depends(schema_jeton)],
+) -> Mentor:
+    """Mentor porte par le jeton. C'est la seule source d'identite de l'API.
+
+    Aucune route ne lit plus l'identifiant du mentor dans l'URL : il ne peut
+    venir que d'un jeton signe, donc infalsifiable sans le secret.
+    """
+    try:
+        mentor_id = auth.lire_jeton(identifiants.credentials)
+    except auth.JetonInvalide as erreur:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(erreur),
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    mentor = mentors.obtenir(mentor_id)
+    if mentor is None:
+        # Jeton bien signe, mais mentor retire du referentiel depuis son emission.
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=f"Mentor {mentor_id} introuvable",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return mentor
+
+
+Repo = Annotated[Any, Depends(get_repository)]
+Historique = Annotated[Any, Depends(get_historique)]
+Suivi = Annotated[Any, Depends(get_suivi)]
+Mentors = Annotated[Any, Depends(get_mentors)]
+Connecte = Annotated[Mentor, Depends(mentor_connecte)]
 
 IdApprenant = Annotated[str, Path(examples=["APP001"])]
 
-MentorId = Annotated[
-    str,
-    Query(
-        min_length=2,
-        max_length=60,
-        description="Identifiant du mentor connecte, associe comme auteur.",
-        examples=["papa.malick"],
-    ),
-]
-
-MentorIdOptionnel = Annotated[
-    str | None,
-    Query(
-        min_length=2,
-        max_length=60,
-        description=(
-            "Identifiant du mentor connecte. Fourni, il restreint la reponse "
-            "aux cohortes qui lui sont attribuees."
-        ),
-        examples=["papa.malick"],
-    ),
-]
-
-
-def _cohortes_autorisees(
-    mentors: MentorRepository, mentor_id: str | None
-) -> list[str] | None:
-    """Cohortes visibles par ce mentor, ou None si aucun mentor n'est identifie.
-
-    None signifie "pas de restriction" : sans mentor connecte, l'API se
-    comporte comme avant. C'est un choix MVP, pas une frontiere de securite
-    (voir les limites connues du README).
-    """
-    if mentor_id is None:
-        return None
-    try:
-        return mentors.cohortes(mentor_id)
-    except MentorIntrouvable:
-        raise HTTPException(status_code=404, detail=f"Mentor {mentor_id} introuvable")
-
-
-def _verifier_acces_cohorte(
-    mentors: MentorRepository, mentor_id: str | None, cohorte: str
-) -> None:
+def _verifier_acces_cohorte(mentor: Mentor, cohorte: str) -> None:
     """Interrompt la requete si le mentor n'a pas cette cohorte en charge."""
-    if mentor_id is None:
-        return
-    try:
-        autorise = mentors.peut_acceder(mentor_id, cohorte)
-    except MentorIntrouvable:
-        raise HTTPException(status_code=404, detail=f"Mentor {mentor_id} introuvable")
-
-    if not autorise:
+    if cohorte.casefold() not in {c.casefold() for c in mentor.cohortes}:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=(
-                f"La cohorte '{cohorte}' n'est pas attribuee au mentor {mentor_id}"
+                f"La cohorte '{cohorte}' n'est pas attribuee au mentor "
+                f"{mentor.mentor_id}"
             ),
         )
 
 
-def _apprenant_ou_404(repo: ApprenantRepository, apprenant_id: str) -> dict:
-    """Recupere l'apprenant ou interrompt la requete : garde commune aux routes."""
+def _apprenant_autorise(repo: Any, mentor: Mentor, apprenant_id: str) -> dict:
+    """Apprenant demande, a condition qu'il soit dans une cohorte du mentor.
+
+    Garde commune a toutes les routes d'un apprenant : le controle porte sur la
+    fiche elle-meme, pas seulement sur la liste. Un mentor qui tape une URL au
+    hasard tombe donc sur un 403, meme s'il connait l'identifiant.
+    """
     apprenant = repo.obtenir(apprenant_id)
     if apprenant is None:
         raise HTTPException(
             status_code=404, detail=f"Apprenant {apprenant_id} introuvable"
         )
+    _verifier_acces_cohorte(mentor, apprenant["cohorte"])
     return apprenant
 
 
@@ -207,12 +250,59 @@ def _vers_situation_out(situation: SituationTemporaire) -> dict:
     }
 
 
+@app.post(
+    "/auth/login",
+    response_model=JetonOut,
+    tags=["authentification"],
+    summary="Ouvrir une session mentor",
+)
+def connexion(mentors: Mentors, identifiants: Annotated[ConnexionIn, Body()]) -> JetonOut:
+    """Echange un couple identifiant / mot de passe contre un jeton signe.
+
+    Le meme 401 repond a un identifiant inconnu et a un mot de passe faux :
+    l'appelant n'apprend pas si le compte existe.
+    """
+    try:
+        mentor = mentors.authentifier(
+            identifiants.mentor_id, identifiants.mot_de_passe
+        )
+    except IdentifiantsInvalides:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Identifiant ou mot de passe incorrect",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return JetonOut(
+        access_token=auth.creer_jeton(mentor.mentor_id),
+        expires_in=auth.duree_en_secondes(),
+        mentor=MentorOut(
+            mentor_id=mentor.mentor_id, nom=mentor.nom, cohortes=mentor.cohortes
+        ),
+    )
+
+
+@app.get(
+    "/auth/moi",
+    response_model=MentorOut,
+    tags=["authentification"],
+    summary="Mentor associe au jeton fourni",
+)
+def mentor_courant(mentor: Connecte) -> MentorOut:
+    """Permet au front de verifier qu'un jeton stocke est toujours valide."""
+    return MentorOut(
+        mentor_id=mentor.mentor_id, nom=mentor.nom, cohortes=mentor.cohortes
+    )
+
+
 @app.get("/", tags=["meta"], summary="Informations sur l'API")
 def racine() -> dict:
     return {
         "service": "Learner Success",
         "version": app.version,
         "endpoints": [
+            "/auth/login",
+            "/auth/moi",
             "/apprenants",
             "/apprenants/{apprenant_id}",
             "/apprenants/{apprenant_id}/activite-recente",
@@ -236,15 +326,13 @@ def racine() -> dict:
 )
 def lister_apprenants(
     repo: Repo,
-    mentors: Mentors,
+    mentor: Connecte,
     score: Annotated[
         Score | None, Query(description="Filtre optionnel sur le niveau de score")
     ] = None,
-    mentor_id: MentorIdOptionnel = None,
 ) -> ListeApprenantsOut:
-    apprenants = repo.lister(
-        score=score, cohortes=_cohortes_autorisees(mentors, mentor_id)
-    )
+    """Apprenants des cohortes du mentor connecte, et d'elles seules."""
+    apprenants = repo.lister(score=score, cohortes=mentor.cohortes)
     return ListeApprenantsOut(
         total=len(apprenants),
         date_reference=repo.reference,
@@ -261,12 +349,10 @@ def lister_apprenants(
 )
 def detail_apprenant(
     repo: Repo,
+    mentor: Connecte,
     apprenant_id: Annotated[str, Path(examples=["APP001"])],
 ) -> ApprenantDetailOut:
-    apprenant = repo.obtenir(apprenant_id)
-    if apprenant is None:
-        raise HTTPException(status_code=404, detail=f"Apprenant {apprenant_id} introuvable")
-    return ApprenantDetailOut(**apprenant)
+    return ApprenantDetailOut(**_apprenant_autorise(repo, mentor, apprenant_id))
 
 
 @app.get(
@@ -275,12 +361,12 @@ def detail_apprenant(
     tags=["cohortes"],
     summary="Liste des cohortes disponibles",
 )
-def lister_cohortes(
-    repo: Repo, mentors: Mentors, mentor_id: MentorIdOptionnel = None
-) -> CohortesOut:
-    """Cohortes du dataset, limitees a celles du mentor s'il est identifie."""
-    cohortes = repo.cohortes(cohortes=_cohortes_autorisees(mentors, mentor_id))
-    return CohortesOut(total=len(cohortes), cohortes=cohortes, mentor_id=mentor_id)
+def lister_cohortes(repo: Repo, mentor: Connecte) -> CohortesOut:
+    """Cohortes du dataset attribuees au mentor connecte."""
+    cohortes = repo.cohortes(cohortes=mentor.cohortes)
+    return CohortesOut(
+        total=len(cohortes), cohortes=cohortes, mentor_id=mentor.mentor_id
+    )
 
 
 @app.get(
@@ -289,7 +375,7 @@ def lister_cohortes(
     tags=["cohortes"],
     summary="Mentors et cohortes qui leur sont attribuees",
 )
-def lister_mentors(mentors: Mentors) -> ListeMentorsOut:
+def lister_mentors(mentors: Mentors, mentor: Connecte) -> ListeMentorsOut:
     tous = mentors.lister()
     return ListeMentorsOut(
         total=len(tous), mentors=[MentorOut(**vars(m)) for m in tous]
@@ -304,20 +390,19 @@ def lister_mentors(mentors: Mentors) -> ListeMentorsOut:
 )
 def apprenants_par_cohorte(
     repo: Repo,
-    mentors: Mentors,
+    mentor: Connecte,
     cohorte: Annotated[str, Path(examples=["Dev Web - Dakar 2025"])],
     score: Annotated[
         Score | None, Query(description="Filtre optionnel sur le niveau de score")
     ] = None,
-    mentor_id: MentorIdOptionnel = None,
 ) -> ListeApprenantsCohorteOut:
     """Apprenants d'une cohorte.
 
-    Un mentor identifie ne peut pas atteindre une cohorte qui ne lui est pas
+    Le mentor connecte ne peut pas atteindre une cohorte qui ne lui est pas
     attribuee, meme en tapant l'URL directement : la verification est faite
     ici, avant toute lecture de donnees.
     """
-    _verifier_acces_cohorte(mentors, mentor_id, cohorte)
+    _verifier_acces_cohorte(mentor, cohorte)
 
     apprenants = repo.lister(score=score, cohorte=cohorte)
     if not apprenants and cohorte.casefold() not in {
@@ -345,6 +430,7 @@ def apprenants_par_cohorte(
 def activite_recente(
     repo: Repo,
     historique: Historique,
+    mentor: Connecte,
     apprenant_id: IdApprenant,
     jours: Annotated[
         int,
@@ -356,7 +442,7 @@ def activite_recente(
     ] = PERIODE_RECENTE_JOURS,
 ) -> ActiviteRecenteOut:
     """Presence, connexions et progression jour par jour sur la periode."""
-    apprenant = _apprenant_ou_404(repo, apprenant_id)
+    apprenant = _apprenant_autorise(repo, mentor, apprenant_id)
     debut, fin, journal = historique.activite_recente(apprenant_id, jours=jours)
 
     return ActiviteRecenteOut(
@@ -380,9 +466,9 @@ def activite_recente(
     summary="Historique des interventions d'un apprenant",
 )
 def lister_interventions(
-    repo: Repo, suivi: Suivi, apprenant_id: IdApprenant
+    repo: Repo, suivi: Suivi, mentor: Connecte, apprenant_id: IdApprenant
 ) -> ListeInterventionsOut:
-    apprenant = _apprenant_ou_404(repo, apprenant_id)
+    apprenant = _apprenant_autorise(repo, mentor, apprenant_id)
     interventions = suivi.interventions(apprenant_id)
 
     return ListeInterventionsOut(
@@ -403,21 +489,22 @@ def lister_interventions(
 def enregistrer_intervention(
     repo: Repo,
     suivi: Suivi,
+    mentor: Connecte,
     apprenant_id: IdApprenant,
-    mentor_id: MentorId,
     intervention: Annotated[InterventionIn, Body()],
 ) -> InterventionOut:
     """Enregistre une action de suivi.
 
-    L'auteur n'est pas dans le corps de la requete : il vient du mentor
-    identifie, et la date est horodatee au moment de l'enregistrement.
+    L'auteur n'est ni dans le corps ni dans l'URL : il vient du jeton, donc
+    personne ne peut signer une intervention au nom d'un autre mentor. La date
+    est horodatee au moment de l'enregistrement.
     """
-    apprenant = _apprenant_ou_404(repo, apprenant_id)
+    apprenant = _apprenant_autorise(repo, mentor, apprenant_id)
 
     enregistree = suivi.enregistrer_intervention(
         apprenant_id=apprenant["apprenant_id"],
         type_action=intervention.type_action,
-        auteur=mentor_id,
+        auteur=mentor.mentor_id,
         note=intervention.note,
         cause=intervention.cause,
         date_intervention=intervention.date,
@@ -435,9 +522,9 @@ def enregistrer_intervention(
     summary="Situation temporaire en cours et historique",
 )
 def consulter_situation(
-    repo: Repo, suivi: Suivi, apprenant_id: IdApprenant
+    repo: Repo, suivi: Suivi, mentor: Connecte, apprenant_id: IdApprenant
 ) -> SuiviSituationsOut:
-    apprenant = _apprenant_ou_404(repo, apprenant_id)
+    apprenant = _apprenant_autorise(repo, mentor, apprenant_id)
     en_cours = suivi.situation_en_cours(apprenant_id)
 
     return SuiviSituationsOut(
@@ -465,6 +552,7 @@ def consulter_situation(
 def ouvrir_situation(
     repo: Repo,
     suivi: Suivi,
+    mentor: Connecte,
     apprenant_id: IdApprenant,
     situation: Annotated[SituationTemporaireIn, Body()],
 ) -> SituationTemporaireOut:
@@ -472,7 +560,7 @@ def ouvrir_situation(
 
     Elle ne modifie pas le score de risque : elle l'explique.
     """
-    apprenant = _apprenant_ou_404(repo, apprenant_id)
+    apprenant = _apprenant_autorise(repo, mentor, apprenant_id)
 
     try:
         ouverte = suivi.ouvrir_situation(
@@ -499,9 +587,9 @@ def ouvrir_situation(
     summary="Cloturer la situation temporaire en cours",
 )
 def cloturer_situation(
-    repo: Repo, suivi: Suivi, apprenant_id: IdApprenant
+    repo: Repo, suivi: Suivi, mentor: Connecte, apprenant_id: IdApprenant
 ) -> SituationTemporaireOut:
-    apprenant = _apprenant_ou_404(repo, apprenant_id)
+    apprenant = _apprenant_autorise(repo, mentor, apprenant_id)
 
     try:
         cloturee = suivi.cloturer_situation(apprenant["apprenant_id"])
@@ -527,10 +615,14 @@ def cloturer_situation(
     summary="L'activite a-t-elle repris apres la derniere intervention ?",
 )
 def suivre_reengagement(
-    repo: Repo, historique: Historique, suivi: Suivi, apprenant_id: IdApprenant
+    repo: Repo,
+    historique: Historique,
+    suivi: Suivi,
+    mentor: Connecte,
+    apprenant_id: IdApprenant,
 ) -> ReengagementOut:
     """Compare l'activite avant et apres la derniere intervention."""
-    apprenant = _apprenant_ou_404(repo, apprenant_id)
+    apprenant = _apprenant_autorise(repo, mentor, apprenant_id)
     derniere = suivi.derniere_intervention(apprenant_id)
 
     resultat = moteur_reengagement.evaluer(
@@ -560,10 +652,14 @@ def suivre_reengagement(
     summary="Activite observee depuis la derniere intervention",
 )
 def activite_post_intervention(
-    repo: Repo, historique: Historique, suivi: Suivi, apprenant_id: IdApprenant
+    repo: Repo,
+    historique: Historique,
+    suivi: Suivi,
+    mentor: Connecte,
+    apprenant_id: IdApprenant,
 ) -> ActivitePostInterventionOut:
     """Journal brut depuis la derniere intervention, sans interpretation."""
-    apprenant = _apprenant_ou_404(repo, apprenant_id)
+    apprenant = _apprenant_autorise(repo, mentor, apprenant_id)
     derniere = suivi.derniere_intervention(apprenant_id)
 
     journal = (
