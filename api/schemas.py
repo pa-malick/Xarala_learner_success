@@ -57,6 +57,13 @@ class CohortesOut(BaseModel):
     )
 
 
+class ConnexionIn(BaseModel):
+    """Identifiants saisis par le mentor sur l'ecran de connexion."""
+
+    mentor_id: str = Field(min_length=2, max_length=60, examples=["papa.malick"])
+    mot_de_passe: str = Field(min_length=1, max_length=200, examples=["xarala2026"])
+
+
 class MentorOut(BaseModel):
     mentor_id: str = Field(examples=["papa.malick"])
     nom: str
@@ -66,6 +73,15 @@ class MentorOut(BaseModel):
 class ListeMentorsOut(BaseModel):
     total: int
     mentors: list[MentorOut]
+
+
+class JetonOut(BaseModel):
+    """Reponse de /auth/login : le jeton et le mentor qu'il represente."""
+
+    access_token: str = Field(description="Jeton signe a placer dans l'en-tete Authorization")
+    token_type: str = Field(default="bearer", examples=["bearer"])
+    expires_in: int = Field(description="Duree de validite du jeton, en secondes")
+    mentor: MentorOut
 
 
 # --- Activite quotidienne ----------------------------------------------------

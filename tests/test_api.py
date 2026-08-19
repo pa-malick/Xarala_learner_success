@@ -94,8 +94,14 @@ def test_apprenants_par_cohorte_filtree_par_score(client: TestClient):
 
 
 def test_apprenants_par_cohorte_inconnue(client: TestClient):
+    """Une cohorte inexistante renvoie 403, pas 404.
+
+    Le controle d'acces passe avant la recherche : puisque la cohorte n'est
+    attribuee a personne, elle n'est attribuee au demandeur non plus. Ne pas
+    distinguer les deux evite de reveler quelles cohortes existent.
+    """
     reponse = client.get("/cohortes/Cohorte Z/apprenants")
-    assert reponse.status_code == 404
+    assert reponse.status_code == 403
 
 
 def test_cohorte_sans_apprenant_pour_ce_score(client: TestClient):

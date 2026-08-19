@@ -2,9 +2,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import LearnerSuccessPage from './LearnerSuccessPage'
+import { AuthProvider } from '../auth/AuthProvider'
 import { getCohorts, getLearners, getLearnersByCohort } from '../services/learnerSuccessApi'
 
-vi.mock('../services/learnerSuccessApi', () => ({ getLearners: vi.fn(), getCohorts: vi.fn(), getLearnersByCohort: vi.fn() }))
+vi.mock('../services/learnerSuccessApi', () => ({ getLearners: vi.fn(), getCohorts: vi.fn(), getLearnersByCohort: vi.fn(), getCurrentMentor: vi.fn(), login: vi.fn(), logout: vi.fn() }))
 
 const dashboard = {
   dateReference: '2026-08-15',
@@ -15,7 +16,8 @@ const dashboard = {
   ],
 }
 
-function renderPage() { return render(<MemoryRouter><LearnerSuccessPage /></MemoryRouter>) }
+// Voir LearnerDetailPage.test.jsx : l'en-tete a besoin du fournisseur de session.
+function renderPage() { return render(<AuthProvider><MemoryRouter><LearnerSuccessPage /></MemoryRouter></AuthProvider>) }
 
 afterEach(() => {
   cleanup()
@@ -175,5 +177,56 @@ describe('LearnerSuccessPage', () => {
     expect(await screen.findByText('Cette cohorte n’est plus disponible ou son suivi ne peut pas être chargé. Vous pouvez revenir à toutes les cohortes.')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: '' } })
     expect(await screen.findByText('Moussa Ndiaye')).toBeInTheDocument()
+  })
+  // --- Restriction par mentor : mono-cohorte, multi-cohortes, acces refuse ---
+
+  it('mentor mono-cohorte : le sélecteur ne propose que la cohorte qui lui est attribuée', async () => {
+    getLearners.mockResolvedValue(dashboard)
+    getCohorts.mockResolvedValue(['Dev Web - Dakar 2025'])
+    renderPage()
+    await screen.findByText('Moussa Ndiaye')
+    await screen.findByRole('option', { name: 'Dev Web - Dakar 2025' })
+    expect([...screen.getByLabelText('Cohorte').options].map(({ textContent }) => textContent))
+      .toEqual(['Toutes les cohortes', 'Dev Web - Dakar 2025'])
+    expect(screen.queryByRole('option', { name: 'Data Analyse - Dakar 2025' })).not.toBeInTheDocument()
+  })
+
+  it('mentor multi-cohortes : chaque cohorte attribuée est sélectionnable et recharge la liste', async () => {
+    getLearners.mockResolvedValue(dashboard)
+    getCohorts.mockResolvedValue(['Dev Web - Dakar 2025', 'Dev Web - En ligne 2025'])
+    getLearnersByCohort
+      .mockResolvedValueOnce({ ...dashboard, summary: { red: 1, orange: 0, total: 1 }, learners: [dashboard.learners[0]] })
+      .mockResolvedValueOnce({ ...dashboard, summary: { red: 0, orange: 1, total: 1 }, learners: [dashboard.learners[1]] })
+    renderPage()
+    await screen.findByText('Moussa Ndiaye')
+    await screen.findByRole('option', { name: 'Dev Web - En ligne 2025' })
+    expect([...screen.getByLabelText('Cohorte').options]).toHaveLength(3)
+
+    fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: 'Dev Web - Dakar 2025' } })
+    await waitFor(() => expect(screen.queryByText('Awa Fall')).not.toBeInTheDocument())
+    expect(screen.getByText('Moussa Ndiaye')).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: 'Dev Web - En ligne 2025' } })
+    await screen.findByText('Awa Fall')
+    expect(screen.queryByText('Moussa Ndiaye')).not.toBeInTheDocument()
+    expect(getLearnersByCohort.mock.calls.map(([cohorte]) => cohorte))
+      .toEqual(['Dev Web - Dakar 2025', 'Dev Web - En ligne 2025'])
+  })
+
+  it('accès non autorisé : un 403 affiche un refus explicite et ramène à toutes les cohortes', async () => {
+    getLearners.mockResolvedValue(dashboard)
+    getCohorts.mockResolvedValue(['Dev Web - Dakar 2025'])
+    getLearnersByCohort.mockRejectedValue({ status: 403, detail: "La cohorte 'Data Analyse - Dakar 2025' n'est pas attribuée au mentor papa.malick" })
+    renderPage()
+    await screen.findByText('Moussa Ndiaye')
+    await screen.findByRole('option', { name: 'Dev Web - Dakar 2025' })
+
+    fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: 'Dev Web - Dakar 2025' } })
+    expect(await screen.findByText('Cohorte non autorisée')).toBeInTheDocument()
+    expect(screen.queryByText('Moussa Ndiaye')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Revenir à toutes les cohortes' }))
+    expect(await screen.findByText('Moussa Ndiaye')).toBeInTheDocument()
+    expect(screen.getByLabelText('Cohorte')).toHaveValue('')
   })
 })

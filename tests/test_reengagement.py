@@ -13,8 +13,6 @@ from model.reengagement import EtatReengagement
 # Doit rester alignee sur REFERENCE dans conftest.py.
 REFERENCE = date(2025, 6, 15)
 
-MENTOR = {"mentor_id": "papa.malick"}
-
 # Pivot place au milieu de l'historique de test : 5 jours avant, 5 jours apres.
 PIVOT = REFERENCE - timedelta(days=5)
 
@@ -22,7 +20,6 @@ PIVOT = REFERENCE - timedelta(days=5)
 def _intervenir(client: TestClient, apprenant_id: str, jour: datetime) -> None:
     client.post(
         f"/apprenants/{apprenant_id}/interventions",
-        params=MENTOR,
         json={"type_action": "appel", "date": jour.isoformat()},
     )
 

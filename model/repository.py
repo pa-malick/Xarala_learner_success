@@ -12,6 +12,46 @@ import pandas as pd
 from model import loader, scoring
 
 
+def scorer(ligne: Any, reference: date) -> dict[str, Any]:
+    """Enrichit une ligne d'apprenant de son score et de ses raisons.
+
+    `ligne` est indexable par nom de colonne : une ligne pandas, un dict, ou une
+    ligne PostgreSQL. Le scoring est ainsi le meme quelle que soit la source des
+    donnees -- c'est ce qui permet de changer de stockage sans toucher aux
+    regles metier.
+    """
+    resultat = scoring.evaluer(
+        nb_absences=int(ligne["nb_absences"]),
+        progression_modules=float(ligne["progression_modules"]),
+        derniere_connexion=ligne["derniere_connexion"],
+        reference=reference,
+    )
+    return {
+        "apprenant_id": str(ligne["apprenant_id"]),
+        "nom": str(ligne["nom"]),
+        "cohorte": str(ligne["cohorte"]),
+        "nb_absences": int(ligne["nb_absences"]),
+        "nb_connexions": int(ligne["nb_connexions"]),
+        "progression_modules": float(ligne["progression_modules"]),
+        "projets_livres": int(ligne["projets_livres"]),
+        "derniere_connexion": ligne["derniere_connexion"],
+        "jours_depuis_connexion": resultat.jours_depuis_connexion,
+        "score": resultat.score,
+        "raisons": [
+            {"code": r.code, "libelle": r.libelle, "niveau": r.niveau}
+            for r in resultat.raisons
+        ],
+    }
+
+
+def repartition(apprenants: list[dict[str, Any]]) -> dict[str, int]:
+    """Compte les apprenants par niveau de score (toujours les 3 cles)."""
+    compteurs = {niveau.value: 0 for niveau in scoring.Score}
+    for apprenant in apprenants:
+        compteurs[scoring.Score(apprenant["score"]).value] += 1
+    return compteurs
+
+
 class ApprenantRepository:
     """Expose le dataset CSV enrichi du score de risque de chaque apprenant."""
 
@@ -32,28 +72,7 @@ class ApprenantRepository:
         return loader.charger_apprenants(self._chemin_csv)
 
     def _scorer(self, ligne: pd.Series) -> dict[str, Any]:
-        resultat = scoring.evaluer(
-            nb_absences=int(ligne["nb_absences"]),
-            progression_modules=float(ligne["progression_modules"]),
-            derniere_connexion=ligne["derniere_connexion"],
-            reference=self.reference,
-        )
-        return {
-            "apprenant_id": str(ligne["apprenant_id"]),
-            "nom": str(ligne["nom"]),
-            "cohorte": str(ligne["cohorte"]),
-            "nb_absences": int(ligne["nb_absences"]),
-            "nb_connexions": int(ligne["nb_connexions"]),
-            "progression_modules": float(ligne["progression_modules"]),
-            "projets_livres": int(ligne["projets_livres"]),
-            "derniere_connexion": ligne["derniere_connexion"],
-            "jours_depuis_connexion": resultat.jours_depuis_connexion,
-            "score": resultat.score,
-            "raisons": [
-                {"code": r.code, "libelle": r.libelle, "niveau": r.niveau}
-                for r in resultat.raisons
-            ],
-        }
+        return scorer(ligne, self.reference)
 
     def lister(
         self,
@@ -93,8 +112,4 @@ class ApprenantRepository:
         return [c for c in toutes if c.casefold() in autorisees]
 
     def repartition(self, apprenants: list[dict[str, Any]]) -> dict[str, int]:
-        """Compte les apprenants par niveau de score (toujours les 3 cles)."""
-        compteurs = {niveau.value: 0 for niveau in scoring.Score}
-        for apprenant in apprenants:
-            compteurs[scoring.Score(apprenant["score"]).value] += 1
-        return compteurs
+        return repartition(apprenants)

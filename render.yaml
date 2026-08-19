@@ -1,9 +1,13 @@
 # Deploiement de l'API Learner Success sur Render.
 #
-# Le disque de Render est ephemere : les interventions et situations
-# temporaires enregistrees pendant la demonstration sont perdues au
-# redemarrage du service. C'est assume a ce stade (MVP de demonstration) ;
-# la persistance durable passera par une base de donnees.
+# Avec la base PostgreSQL ci-dessous, les interventions et les situations
+# temporaires survivent au redemarrage du service. Sans elle (variable
+# DATABASE_URL absente), l'API retombe sur les CSV et les fichiers JSON, dont
+# le contenu est perdu a chaque redemarrage : c'est le mode degrade, pas le
+# mode normal.
+#
+# Apres le premier deploiement, charger le dataset dans la base :
+#     python -m db.importer --vider
 
 services:
   - type: web
@@ -22,6 +26,27 @@ services:
       - key: PYTHON_VERSION
         value: "3.12.8"
       # Regenere les datasets a chaque demarrage : sans cela les dates
-      # vieillissent et tous les apprenants basculent en rouge.
+      # vieillissent et tous les apprenants basculent en rouge. Sans effet
+      # quand DATABASE_URL est presente : les donnees viennent alors de la base.
       - key: LEARNER_SUCCESS_REGENERER_AU_DEMARRAGE
         value: "1"
+      # Secret de signature des jetons mentor. Genere par Render, jamais
+      # versionne : sans lui, l API retombe sur le secret de developpement,
+      # que n importe qui peut lire dans le depot.
+      - key: LEARNER_SUCCESS_SECRET
+        generateValue: true
+      # Fournie par la base declaree plus bas. La retirer fait basculer l'API
+      # en lecture CSV, sans autre changement.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: learner-success-db
+          property: connectionString
+
+databases:
+  - name: learner-success-db
+    plan: free
+    region: frankfurt
+    databaseName: learner_success
+    user: learner_success
+    # Rappel du plan gratuit : la base expire au bout de 30 jours. C'est
+    # precisement pourquoi le repli CSV reste en place.

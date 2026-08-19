@@ -1,14 +1,23 @@
-import { CURRENT_MENTOR_ID } from '../config/currentMentor'
+import { clearSession, readToken, saveSession } from './session'
 
 const API_BASE_PATH = '/api'
 
-// Le mentor connecte accompagne le parametre : le serveur restreint alors la
-// reponse aux cohortes qui lui sont attribuees.
-const MENTOR_QUERY = `mentor_id=${encodeURIComponent(CURRENT_MENTOR_ID)}`
+// Le jeton porte l'identite du mentor : le serveur en deduit ses cohortes.
+// Plus rien a passer dans l'URL, et rien a falsifier depuis le navigateur.
+function authHeaders() {
+  const token = readToken()
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
 
 async function request(path, options = {}) {
-  const response = await fetch(`${API_BASE_PATH}${path}`, options)
+  const response = await fetch(`${API_BASE_PATH}${path}`, {
+    ...options,
+    headers: { ...authHeaders(), ...options.headers },
+  })
   if (!response.ok) {
+    // Jeton expire ou revoque : la session locale ne vaut plus rien, on la
+    // vide pour que l'application renvoie l'utilisateur vers la connexion.
+    if (response.status === 401) clearSession()
     const error = new Error(`Learner Success API error: ${response.status}`)
     error.status = response.status
     try {
@@ -21,6 +30,26 @@ async function request(path, options = {}) {
   return response.json()
 }
 
+// --- Session mentor ---------------------------------------------------------
+
+export async function login(mentorId, password) {
+  const payload = await request('/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mentor_id: mentorId, mot_de_passe: password }),
+  })
+  saveSession({ token: payload.access_token, mentor: payload.mentor })
+  return payload.mentor
+}
+
+export async function getCurrentMentor() {
+  return request('/auth/moi')
+}
+
+export function logout() {
+  clearSession()
+}
+
 export function toLearner(learner) {
   return { id: learner.apprenant_id, name: learner.nom, cohort: learner.cohorte, absences: learner.nb_absences, daysSinceLastConnection: learner.jours_depuis_connexion, progress: learner.progression_modules, riskLevel: learner.score }
 }
@@ -31,17 +60,17 @@ export function toLearnerSuccessDashboard(payload) {
 }
 
 export async function getLearners() {
-  return toLearnerSuccessDashboard(await request(`/apprenants?${MENTOR_QUERY}`))
+  return toLearnerSuccessDashboard(await request('/apprenants'))
 }
 
 export async function getCohorts() {
-  const payload = await request(`/cohortes?${MENTOR_QUERY}`)
+  const payload = await request('/cohortes')
   return payload.cohortes ?? []
 }
 
 export async function getLearnersByCohort(cohort) {
   return toLearnerSuccessDashboard(
-    await request(`/cohortes/${encodeURIComponent(cohort)}/apprenants?${MENTOR_QUERY}`),
+    await request(`/cohortes/${encodeURIComponent(cohort)}/apprenants`),
   )
 }
 
@@ -57,8 +86,9 @@ export async function getRecentActivity(id, days = 30) {
   return request(`/apprenants/${encodeURIComponent(id)}/activite-recente?jours=${days}`)
 }
 
-export async function createIntervention(id, mentorId, payload) {
-  return request(`/apprenants/${encodeURIComponent(id)}/interventions?mentor_id=${encodeURIComponent(mentorId)}`, {
+// L'auteur n'est plus un argument : le serveur le lit dans le jeton.
+export async function createIntervention(id, payload) {
+  return request(`/apprenants/${encodeURIComponent(id)}/interventions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ type_action: payload.type_action, ...(payload.cause ? { cause: payload.cause } : {}), ...(payload.note ? { note: payload.note } : {}) }),

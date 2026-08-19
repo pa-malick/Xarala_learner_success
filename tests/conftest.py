@@ -15,6 +15,7 @@ from api.main import (
     get_repository,
     get_suivi,
 )
+from model.auth import creer_jeton, hacher
 from model import historique as historique_module
 from model import loader
 from model import mentors as mentors_module
@@ -59,14 +60,31 @@ PROFILS_HISTORIQUE = {
 
 JOURS_HISTORIQUE = 10
 
-# Trois profils de mentor : mono-cohorte, multi-cohortes, et un mentor sans
-# aucune cohorte attribuee (cas limite a ne pas oublier).
-LIGNES_MENTORS = """\
-mentor_id,nom,cohortes
-papa.malick,Papa Malick,Cohorte A|Cohorte B
-mono.cohorte,Mono Cohorte,Cohorte A
-sans.cohorte,Sans Cohorte,
+# Mot de passe commun aux mentors de test. Hache une seule fois : bcrypt est
+# volontairement lent, et le refaire par test couterait plusieurs secondes.
+MOT_DE_PASSE_TEST = "mot-de-passe-de-test"
+HACHAGE_TEST = hacher(MOT_DE_PASSE_TEST)
+
+# Quatre profils de mentor : multi-cohortes, mono-cohorte, un mentor sans
+# aucune cohorte attribuee (cas limite a ne pas oublier), et un mentor dont le
+# referentiel ne porte aucun mot de passe : il ne doit jamais pouvoir se
+# connecter.
+LIGNES_MENTORS = f"""\
+mentor_id,nom,cohortes,mot_de_passe_hash
+papa.malick,Papa Malick,Cohorte A|Cohorte B,{HACHAGE_TEST}
+mono.cohorte,Mono Cohorte,Cohorte A,{HACHAGE_TEST}
+sans.cohorte,Sans Cohorte,,{HACHAGE_TEST}
+sans.mot.de.passe,Sans Mot De Passe,Cohorte A,
 """
+
+# Le mentor par defaut des tests : il couvre les deux cohortes du dataset, donc
+# les tests qui ne portent pas sur les droits ne voient aucune restriction.
+MENTOR_PAR_DEFAUT = "papa.malick"
+
+
+def entete_mentor(mentor_id: str = MENTOR_PAR_DEFAUT) -> dict[str, str]:
+    """En-tete Authorization pret a l'emploi pour ce mentor."""
+    return {"Authorization": f"Bearer {creer_jeton(mentor_id)}"}
 
 
 def _lignes_historique() -> str:
@@ -139,6 +157,24 @@ def client(
     suivi: SuiviRepository,
     mentors: MentorRepository,
 ) -> TestClient:
+    app.dependency_overrides[get_repository] = lambda: repo
+    app.dependency_overrides[get_historique] = lambda: historique
+    app.dependency_overrides[get_suivi] = lambda: suivi
+    app.dependency_overrides[get_mentors] = lambda: mentors
+    # Client authentifie par defaut : toutes les routes de donnees exigent un
+    # jeton, et la plupart des tests ne portent pas sur l'authentification.
+    yield TestClient(app, headers=entete_mentor())
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def client_anonyme(
+    repo: ApprenantRepository,
+    historique: HistoriqueRepository,
+    suivi: SuiviRepository,
+    mentors: MentorRepository,
+) -> TestClient:
+    """Client sans jeton : pour verifier que les routes protegees refusent."""
     app.dependency_overrides[get_repository] = lambda: repo
     app.dependency_overrides[get_historique] = lambda: historique
     app.dependency_overrides[get_suivi] = lambda: suivi
