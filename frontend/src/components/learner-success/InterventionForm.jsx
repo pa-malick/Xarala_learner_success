@@ -9,7 +9,7 @@ const ACTIONS = [
 ]
 
 function errorMessage(error) {
-  if (error.status === 422) return 'Le formulaire est invalide. Vérifiez le type d’intervention et le mentor.'
+  if (error.status === 422) return 'Le formulaire est invalide. Vérifiez le type d’intervention et les informations saisies.'
   if (error.status === 404) return 'Cet apprenant n’existe plus. L’intervention n’a pas été enregistrée.'
   return 'Impossible d’enregistrer l’intervention. Veuillez réessayer.'
 }
