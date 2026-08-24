@@ -73,6 +73,18 @@ describe('accès aux pages protégées', () => {
     expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
   })
 
+  it('un 401 qui invalide la session ramène immédiatement à la connexion', async () => {
+    saveSession({ token: 'jeton-valide', mentor: MENTOR })
+    getCurrentMentor.mockResolvedValue(MENTOR)
+
+    renderApp()
+    await screen.findByText('Contenu réservé aux mentors')
+    clearSession()
+
+    expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
+    expect(screen.queryByText('Contenu réservé aux mentors')).not.toBeInTheDocument()
+  })
+
   it('n’affiche ni la page ni la connexion tant que le jeton n’est pas vérifié', async () => {
     saveSession({ token: 'jeton-a-verifier', mentor: MENTOR })
     // Promesse qui ne se resout pas : la verification reste en cours.

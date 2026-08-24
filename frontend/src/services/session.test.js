@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearSession, readMentor, readToken, saveSession } from './session'
+import { clearSession, onSessionCleared, readMentor, readToken, saveSession } from './session'
 
 const MENTOR = { mentor_id: 'papa.malick', nom: 'Papa Malick Thioub', cohortes: ['Dev Web - Dakar 2025'] }
 
@@ -29,6 +29,18 @@ describe('session mentor', () => {
     clearSession()
     expect(readToken()).toBeNull()
     expect(readMentor()).toBeNull()
+  })
+
+  it('notifie les consommateurs quand la session est invalidée', () => {
+    const listener = vi.fn()
+    const unsubscribe = onSessionCleared(listener)
+
+    clearSession()
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    unsubscribe()
+    clearSession()
+    expect(listener).toHaveBeenCalledTimes(1)
   })
 
   it('un profil corrompu est traité comme une absence de session', () => {

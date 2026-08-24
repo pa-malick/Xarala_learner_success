@@ -7,6 +7,7 @@
 
 const TOKEN_KEY = 'learner-success.token'
 const MENTOR_KEY = 'learner-success.mentor'
+const clearListeners = new Set()
 
 function readItem(key) {
   try { return globalThis.localStorage?.getItem(key) ?? null } catch { return null }
@@ -40,4 +41,13 @@ export function saveSession({ token, mentor }) {
 export function clearSession() {
   removeItem(TOKEN_KEY)
   removeItem(MENTOR_KEY)
+  clearListeners.forEach((listener) => listener())
+}
+
+// Les services HTTP peuvent invalider un jeton sans avoir acces au contexte
+// React. Cette petite notification permet a AuthProvider de mettre son etat a
+// jour immediatement, sans creer un second mecanisme de session.
+export function onSessionCleared(listener) {
+  clearListeners.add(listener)
+  return () => clearListeners.delete(listener)
 }

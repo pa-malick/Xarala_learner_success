@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { getCurrentMentor, login as loginRequest, logout as logoutRequest } from '../services/learnerSuccessApi'
-import { readMentor, readToken } from '../services/session'
+import { onSessionCleared, readMentor, readToken } from '../services/session'
 
 const AuthContext = createContext(null)
 
@@ -26,6 +26,11 @@ export function AuthProvider({ children }) {
 
     return () => { cancelled = true }
   }, [status])
+
+  useEffect(() => onSessionCleared(() => {
+    setMentor(null)
+    setStatus('anonymous')
+  }), [])
 
   const login = async (mentorId, password) => {
     const profile = await loginRequest(mentorId, password)
