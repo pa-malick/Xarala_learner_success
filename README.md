@@ -403,9 +403,24 @@ Le plan gratuit n'offre pas de terminal : impossible d'y lancer
 `python -m db.importer` après coup. L'API s'en charge donc elle-même — elle
 applique le schéma, et **si la base est vide**, y charge le dataset.
 
+Ce dataset est **généré au moment du chargement**, dans un dossier temporaire.
+Deux raisons : démarrer l'API ne doit réécrire aucun fichier versionné, et les
+dates doivent dater du jour. Un CSV versionné vieillit entre deux
+déploiements ; importé tel quel, il affiche toute la promotion en rouge pour
+inactivité.
+
+Rien de tout cela ne dépend d'une variable d'environnement, et c'est
+délibéré : la fraîcheur des données ne doit pas pouvoir se perdre sur une
+faute de frappe dans un tableau de bord.
+
 Une base déjà peuplée n'est jamais retouchée. C'est ce qui fait tenir la
 promesse de la base : les interventions saisies par les mentors survivent aux
 redémarrages.
+
+**Recharger une base partie de travers.** Sans terminal, le seul levier est
+`LEARNER_SUCCESS_REAMORCER=1` : au démarrage suivant, l'API vide la base et la
+recharge. C'est **destructif** — les interventions des mentors partent avec —
+et la variable se retire juste après.
 
 ### Deux points à connaître
 
