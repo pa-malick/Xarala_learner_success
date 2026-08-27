@@ -6,8 +6,9 @@
 # le contenu est perdu a chaque redemarrage : c'est le mode degrade, pas le
 # mode normal.
 #
-# Apres le premier deploiement, charger le dataset dans la base :
-#     python -m db.importer --vider
+# Le premier demarrage cree le schema puis charge le dataset : le plan gratuit
+# n'offre pas de shell, l'amorcage se fait donc dans l'application. Les
+# demarrages suivants trouvent la base peuplee et n'y touchent pas.
 
 services:
   - type: web
@@ -25,9 +26,10 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.8"
-      # Regenere les datasets a chaque demarrage : sans cela les dates
-      # vieillissent et tous les apprenants basculent en rouge. Sans effet
-      # quand DATABASE_URL est presente : les donnees viennent alors de la base.
+      # Les dates du dataset sont relatives au jour de generation : sans
+      # regeneration, une instance deployee vieillit et affiche tout le monde
+      # en rouge. En mode CSV, elle a lieu a chaque demarrage ; en base,
+      # uniquement avant l'amorcage initial.
       - key: LEARNER_SUCCESS_REGENERER_AU_DEMARRAGE
         value: "1"
       # Secret de signature des jetons mentor. Genere par Render, jamais
@@ -41,6 +43,35 @@ services:
         fromDatabase:
           name: learner-success-db
           property: connectionString
+
+  # Le front React, servi en fichiers statiques. Il vit sur une autre origine
+  # que l'API : c'est pourquoi le CORS est ouvert cote API et pourquoi l'adresse
+  # de l'API doit lui etre donnee au moment du build (Vite fige les variables
+  # dans le bundle, il n'y a plus rien a configurer ensuite).
+  - type: web
+    name: learner-success-front
+    runtime: static
+    branch: dev-clean
+    rootDir: frontend
+
+    # Render ne fournit que le nom d'hote du service API, sans le schema : on
+    # reconstruit l'URL complete ici plutot que de la deviner cote JavaScript.
+    buildCommand: npm ci && VITE_API_URL="https://$API_HOST" npm run build
+    staticPublishPath: ./dist
+
+    # React Router gere les routes cote navigateur. Sans cette reecriture, un
+    # rechargement sur /apprenants/APP1 renverrait un 404 du serveur statique.
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+    envVars:
+      - key: API_HOST
+        fromService:
+          name: learner-success-api
+          type: web
+          property: host
 
 databases:
   - name: learner-success-db

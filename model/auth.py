@@ -55,6 +55,37 @@ def secret_configure() -> bool:
     return bool(os.environ.get(VARIABLE_SECRET))
 
 
+# En dessous de cette longueur, signer en HS256 ne protege plus grand-chose :
+# la RFC 7518 demande une cle au moins aussi longue que le condensat, soit 32
+# octets pour SHA-256.
+LONGUEUR_SECRET_MINIMALE = 32
+
+
+def faiblesse_du_secret() -> str | None:
+    """Decrit le probleme quand le secret configure ne protege rien, sinon None.
+
+    Un secret absent se remarque : le demarrage le signale. Un secret present
+    mais devinable ne se remarque nulle part -- l'API signe et verifie sans
+    broncher, et rien ne dit que n'importe qui peut forger un jeton valide.
+    C'est exactement ce qui s'est produit en ligne : la phrase qui *decrit* la
+    variable dans le fichier de deploiement avait ete recopiee a sa place.
+    """
+    valeur = os.environ.get(VARIABLE_SECRET)
+    if not valeur:
+        # Absence deja signalee par secret_configure() : rien a ajouter.
+        return None
+    if len(valeur) < LONGUEUR_SECRET_MINIMALE:
+        return (
+            f"il ne fait que {len(valeur)} caracteres, contre "
+            f"{LONGUEUR_SECRET_MINIMALE} attendus au minimum"
+        )
+    if " " in valeur:
+        # Un secret tire au hasard n'a jamais d'espace : c'est une phrase, et
+        # une phrase se devine.
+        return "il contient des espaces : c'est une phrase, pas un secret"
+    return None
+
+
 # --- Mots de passe -----------------------------------------------------------
 
 
