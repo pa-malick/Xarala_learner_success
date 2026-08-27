@@ -196,6 +196,40 @@ def test_import_est_rejouable(donnees, base_configuree, tmp_path):
     assert avant["apprenants"] == 3
 
 
+def test_base_vide_avant_import(base_configuree):
+    """Sans apprenant, la base est declaree vide : c'est le signal d'amorcage."""
+    from db import importer
+
+    base_configuree.vider()
+    assert importer.base_vide() is True
+
+
+def test_base_peuplee_apres_import(donnees):
+    from db import importer
+
+    assert importer.base_vide() is False
+
+
+def test_l_amorcage_ne_touche_pas_une_base_peuplee(donnees, base_configuree, monkeypatch):
+    """Redemarrer ne doit jamais recharger le dataset par-dessus le suivi mentor.
+
+    C'est la garantie qui rend la base utile : une intervention saisie par un
+    mentor survit au redemarrage du service.
+    """
+    from api import main
+    from db import importer
+
+    appels = []
+    monkeypatch.setattr(importer, "importer_tout", lambda *a, **k: appels.append(1))
+
+    main._amorcer_base_si_vide()
+
+    assert appels == []
+    with base_configuree.curseur() as cur:
+        cur.execute("SELECT COUNT(*) AS n FROM apprenant")
+        assert cur.fetchone()["n"] == 3
+
+
 # --- Les indicateurs recalcules ---------------------------------------------
 
 

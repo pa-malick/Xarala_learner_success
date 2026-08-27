@@ -451,6 +451,13 @@ def importer_tout(
     }
 
 
+def base_vide() -> bool:
+    """True tant qu'aucun apprenant n'a ete charge."""
+    with base.curseur() as cur:
+        cur.execute("SELECT EXISTS (SELECT 1 FROM apprenant) AS peuplee")
+        return not cur.fetchone()["peuplee"]
+
+
 def main() -> None:
     parseur = argparse.ArgumentParser(description=__doc__)
     parseur.add_argument(

@@ -12,6 +12,7 @@ from model.auth import (
     JetonInvalide,
     creer_jeton,
     duree_en_secondes,
+    faiblesse_du_secret,
     hacher,
     lire_jeton,
     secret,
@@ -113,3 +114,31 @@ def test_le_secret_vient_de_l_environnement(monkeypatch):
 def test_sans_variable_le_secret_de_developpement_est_signale(monkeypatch):
     monkeypatch.delenv(VARIABLE_SECRET, raising=False)
     assert secret_configure() is False
+
+
+def test_un_secret_solide_ne_declenche_rien(monkeypatch):
+    monkeypatch.setenv(VARIABLE_SECRET, "ODELGjTIf8ZXIyyQI-Yon4THq1U5XGf8lzeO8heA4tix")
+    assert faiblesse_du_secret() is None
+
+
+def test_un_secret_trop_court_est_signale(monkeypatch):
+    monkeypatch.setenv(VARIABLE_SECRET, "trop-court")
+    assert "10 caracteres" in faiblesse_du_secret()
+
+
+def test_la_phrase_du_fichier_de_deploiement_est_signalee(monkeypatch):
+    """La valeur exacte qui est partie en production, recopiee du render.yaml."""
+    monkeypatch.setenv(VARIABLE_SECRET, "une longue chaine aleatoire")
+    assert faiblesse_du_secret() is not None
+
+
+def test_une_phrase_assez_longue_est_quand_meme_signalee(monkeypatch):
+    """Le seul critere de longueur laisserait passer une phrase devinable."""
+    monkeypatch.setenv(VARIABLE_SECRET, "le secret de signature des jetons mentor")
+    assert "espaces" in faiblesse_du_secret()
+
+
+def test_sans_variable_rien_a_signaler(monkeypatch):
+    """L'absence est deja rapportee par secret_configure : pas de doublon."""
+    monkeypatch.delenv(VARIABLE_SECRET, raising=False)
+    assert faiblesse_du_secret() is None

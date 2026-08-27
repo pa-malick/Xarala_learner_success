@@ -29,13 +29,44 @@ class BaseIndisponible(RuntimeError):
 
 
 def url() -> str | None:
-    """URL de connexion, ou None si la base n'est pas configuree."""
-    return os.environ.get(VARIABLE_URL) or None
+    """URL de connexion, ou None si la base n'est pas configuree.
+
+    La valeur est nettoyee de ses espaces de bord : coller une URL dans le
+    champ multiligne d'un hebergeur y laisse volontiers un retour a la ligne,
+    qui part alors dans le mot de passe et fait echouer l'authentification sans
+    que rien ne le laisse voir.
+    """
+    return (os.environ.get(VARIABLE_URL) or "").strip() or None
 
 
 def est_configuree() -> bool:
     """True quand DATABASE_URL est renseignee : la base doit alors etre utilisee."""
     return url() is not None
+
+
+# Une URL PostgreSQL commence par l'un de ces deux schemas. Tout le reste est
+# lu par psycopg comme une suite de `cle=valeur`, avec un message d'erreur
+# obscur -- typiquement quand on colle le texte d'aide de l'hebergeur, et non
+# l'adresse, dans la variable d'environnement.
+SCHEMAS_ATTENDUS = ("postgresql://", "postgres://")
+
+
+def _verifier_url(adresse: str) -> None:
+    """Rejette tout de suite une valeur qui n'est pas une URL PostgreSQL.
+
+    Sans cette verification, psycopg tente de se connecter, echoue par timeout
+    apres 30 secondes, et l'application meurt sur une erreur qui ne dit pas
+    quoi corriger.
+    """
+    if adresse.startswith(SCHEMAS_ATTENDUS):
+        return
+    apercu = adresse[:40] + ("..." if len(adresse) > 40 else "")
+    raise BaseIndisponible(
+        f"{VARIABLE_URL} ne contient pas une URL PostgreSQL mais : {apercu!r}\n"
+        "Valeur attendue : postgresql://utilisateur:mot_de_passe@hote:port/base\n"
+        "Sur Render, c'est l'Internal Database URL de la base, a copier depuis "
+        "l'onglet Connections."
+    )
 
 
 def _pool_psycopg():
@@ -54,6 +85,7 @@ def _pool_psycopg():
         raise BaseIndisponible(
             f"{VARIABLE_URL} n'est pas defini : la base n'est pas configuree."
         )
+    _verifier_url(adresse)
 
     try:
         from psycopg_pool import ConnectionPool

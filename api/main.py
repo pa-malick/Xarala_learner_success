@@ -73,12 +73,34 @@ def _regenerer_datasets() -> None:
     historique_module.vider_cache()
 
 
+def _amorcer_base_si_vide() -> None:
+    """Charge le dataset dans une base encore vide, une seule fois.
+
+    Sur le plan gratuit de Render il n'y a pas de shell : sans cet amorcage au
+    demarrage, la base creee par le blueprint reste vide, aucun mentor n'existe
+    et personne ne peut se connecter. Une base deja peuplee n'est jamais
+    touchee : les interventions saisies par les mentors survivent aux
+    redemarrages, c'est precisement ce que la base apporte.
+    """
+    from db import importer
+
+    if not importer.base_vide():
+        return
+    if os.environ.get("LEARNER_SUCCESS_REGENERER_AU_DEMARRAGE") == "1":
+        # Meme raison qu'en mode CSV : les dates du dataset sont relatives au
+        # jour de generation. On les rafraichit avant le chargement initial,
+        # sinon la demonstration part deja vieillie.
+        _regenerer_datasets()
+    importer.importer_tout()
+
+
 @asynccontextmanager
 async def cycle_de_vie(app: FastAPI):
     if base_de_donnees.est_configuree():
         # Le schema est idempotent : l'appliquer au demarrage evite une etape
         # de migration manuelle a chaque deploiement.
         base_de_donnees.creer_schema()
+        _amorcer_base_si_vide()
     elif os.environ.get("LEARNER_SUCCESS_REGENERER_AU_DEMARRAGE") == "1":
         # Sans base, les dates du dataset vieillissent et tout le monde finit
         # en rouge : on regenere. En base, les donnees sont reelles.
@@ -89,6 +111,18 @@ async def cycle_de_vie(app: FastAPI):
         warnings.warn(
             f"{auth.VARIABLE_SECRET} n'est pas defini : les jetons sont signes "
             "avec le secret de developpement.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+    elif (faiblesse := auth.faiblesse_du_secret()) is not None:
+        # Un secret present mais devinable est plus dangereux qu'un secret
+        # absent : rien dans les logs ne le trahit, l'API signe et verifie
+        # normalement. On le dit donc a voix haute au demarrage.
+        warnings.warn(
+            f"{auth.VARIABLE_SECRET} est defini mais {faiblesse}. "
+            "Les jetons peuvent etre forges : remplacez-le par une valeur "
+            "tiree au hasard, par exemple `python -c \"import secrets; "
+            "print(secrets.token_urlsafe(48))\"`.",
             RuntimeWarning,
             stacklevel=2,
         )

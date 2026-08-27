@@ -1,6 +1,9 @@
 import { clearSession, readToken, saveSession } from './session'
 
-const API_BASE_PATH = '/api'
+// En developpement, le proxy Vite renvoie /api vers l'API locale : rien a
+// configurer. En ligne, le front est servi depuis une autre origine que l'API
+// et VITE_API_URL porte son adresse complete, injectee au moment du build.
+const API_BASE_PATH = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
 
 // Le jeton porte l'identite du mentor : le serveur en deduit ses cohortes.
 // Plus rien a passer dans l'URL, et rien a falsifier depuis le navigateur.

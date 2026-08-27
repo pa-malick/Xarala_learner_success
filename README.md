@@ -17,9 +17,6 @@ Sans elle, l'API lit les CSV et écrit le suivi en JSON, exactement comme avant.
 Le repli n'est pas un reliquat : sur le plan gratuit de Render une base expire
 au bout de 30 jours, et une démonstration ne doit pas en dépendre.
 
-> **Périmètre de cette branche : backend uniquement.** Le tableau de bord
-> (React + Vite) vit sur une autre lignée du dépôt et n'est pas inclus ici.
-
 ## Structure
 
 ```
@@ -51,6 +48,10 @@ learner-success/
 │   ├── connexion.py            # pool, DATABASE_URL, création du schéma
 │   ├── importer.py             # chargement des CSV / JSON dans la base
 │   └── repositories.py         # dépôts PostgreSQL (mêmes interfaces que model/)
+├── frontend/                   # tableau de bord React + Vite
+│   ├── src/services/           # appels à l'API et session mentor
+│   ├── src/pages/              # liste des apprenants, détail, connexion
+│   └── src/components/         # cartes, filtres, formulaires de suivi
 ├── tests/                      # tests unitaires (pytest)
 ├── pytest.ini                  # pythonpath + testpaths
 ├── requirements.txt
@@ -362,32 +363,62 @@ sinon ils sont ignorés, pas échoués.
 
 ## Déploiement (Render)
 
-Le fichier `render.yaml` décrit le service. Sur Render : **New → Blueprint**,
-choisir le dépôt, la branche `dev-clean`, puis *Apply*.
+Le fichier `render.yaml` décrit **tout le déploiement** : l'API, le front et la
+base. Sur Render : **New → Blueprint**, choisir le dépôt, la branche
+`dev-clean`, puis *Apply*. Les trois ressources sont créées ensemble et se
+connaissent — il n'y a rien à recopier à la main dans le tableau de bord.
 
-| Réglage | Valeur |
-|---|---|
-| Build | `pip install -r requirements.txt` |
-| Start | `uvicorn api.main:app --host 0.0.0.0 --port $PORT` |
-| Python | 3.12.8 |
+| Ressource | Rôle | Réglages |
+|---|---|---|
+| `learner-success-api` | API FastAPI | `pip install -r requirements.txt`, puis `uvicorn api.main:app --host 0.0.0.0 --port $PORT`, Python 3.12.8 |
+| `learner-success-front` | Build Vite servi en statique | `npm ci && npm run build`, publié depuis `frontend/dist` |
+| `learner-success-db` | PostgreSQL | plan gratuit, expire au bout de 30 jours |
 
 Une fois en ligne, la documentation interactive est sur `/docs` : n'importe qui
 peut tester l'API depuis son navigateur, sans rien installer.
 
+> **Configurer les services à la main est le meilleur moyen de se tromper.**
+> Les valeurs sensibles (`DATABASE_URL`, `LEARNER_SUCCESS_SECRET`) sont
+> décrites en commentaire dans `render.yaml` ; recopier la *description* au
+> lieu de la *valeur* donne un service qui ne démarre pas — ou, pire, un
+> service qui démarre avec un secret devinable. Laisser le blueprint les
+> remplir évite les deux.
+
+### Comment le front trouve l'API
+
+Vite fige ses variables **au moment du build** : rien ne se configure après
+coup. Render fournit le nom d'hôte de l'API (`fromService`), le build en fait
+une URL complète, et `VITE_API_URL` part dans le bundle.
+
+En local la variable est absente : le front appelle `/api`, que le proxy Vite
+renvoie vers `http://127.0.0.1:8000`. Rien à régler non plus.
+
+Une réécriture `/*` → `/index.html` accompagne le site statique. Sans elle,
+recharger la page sur `/apprenants/APP001` renverrait un 404 du serveur : le
+fichier n'existe pas, et React Router n'a jamais la main pour s'en occuper.
+
+### Le premier démarrage remplit la base
+
+Le plan gratuit n'offre pas de terminal : impossible d'y lancer
+`python -m db.importer` après coup. L'API s'en charge donc elle-même — elle
+applique le schéma, et **si la base est vide**, y charge le dataset.
+
+Une base déjà peuplée n'est jamais retouchée. C'est ce qui fait tenir la
+promesse de la base : les interventions saisies par les mentors survivent aux
+redémarrages.
+
 ### Deux points à connaître
 
-**Le disque est éphémère.** Les interventions et situations temporaires sont
-écrites dans des fichiers JSON : elles sont **perdues au redémarrage** du
-service. Sur le plan gratuit, l'instance s'endort après 15 minutes d'inactivité
-— et le premier appel suivant met ~30 secondes à répondre, le temps du réveil.
-C'est acceptable pour une démonstration ; la persistance durable passera par une
-base de données.
+**L'instance s'endort.** Sur le plan gratuit, après 15 minutes sans trafic. Le
+premier appel suivant met une trentaine de secondes à répondre, le temps du
+réveil — c'est visible à la première connexion, pas ensuite.
 
-**Les datasets sont régénérés à chaque démarrage.** Les dates du dataset sont
-relatives au jour de génération : sans cela, une instance déployée vieillirait
-et afficherait tout le monde en rouge pour inactivité au bout de quelques jours.
-La variable `LEARNER_SUCCESS_REGENERER_AU_DEMARRAGE=1` déclenche la
-régénération ; elle est activée sur Render uniquement, jamais en local.
+**Sans base, le disque est éphémère.** Si `DATABASE_URL` disparaît (la base
+gratuite expire au bout de 30 jours), l'API retombe sur les CSV et les JSON :
+elle continue de répondre, mais les interventions sont perdues à chaque
+redémarrage. Les datasets sont alors régénérés au démarrage
+(`LEARNER_SUCCESS_REGENERER_AU_DEMARRAGE=1`), faute de quoi les dates
+vieilliraient et tout le monde finirait en rouge pour inactivité.
 
 ### CORS
 
@@ -404,8 +435,18 @@ la variable est absente** : l'API retombe alors sur un secret de développement
 et l'affiche au démarrage. C'est voulu, et c'est à ne jamais faire en ligne :
 qui lit le dépôt peut forger un jeton valide.
 
+Un secret **présent mais faible** est plus dangereux qu'un secret absent : rien
+ne le trahit, l'API signe et vérifie normalement. Le démarrage refuse donc de
+laisser passer en silence une valeur trop courte (moins de 32 caractères) ou
+contenant des espaces — une phrase se devine, pas un tirage au hasard :
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
 Changer le secret invalide tous les jetons déjà émis — les mentors connectés
 devront se reconnecter.
+
 
 ## Authentification
 
@@ -490,7 +531,13 @@ l'API : le référentiel est relu dès que le fichier change.
   régénérés à chaque démarrage pour que les dates restent fraîches. Avec une
   base, les données sont réelles et ne bougent plus : un dataset synthétique
   importé finit donc par afficher tout le monde en rouge pour inactivité.
-  Rejouer `python -m db.importer --vider` remet les compteurs à zéro.
+  En local, `python -m db.importer --vider` remet les compteurs à zéro. Sur le
+  plan gratuit de Render, faute de terminal, il faut vider la base autrement —
+  le prochain démarrage la trouve vide et la recharge tout seul.
+- **L'amorçage ne rejoue pas.** L'API charge le dataset uniquement quand la
+  base est vide. C'est délibéré — un rechargement automatique écraserait les
+  interventions des mentors — mais cela veut dire qu'une correction du dataset
+  ne se propage pas en ligne d'elle-même.
 
 ## PostgreSQL
 
