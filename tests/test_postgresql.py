@@ -230,6 +230,53 @@ def test_l_amorcage_ne_touche_pas_une_base_peuplee(donnees, base_configuree, mon
         assert cur.fetchone()["n"] == 3
 
 
+def test_l_amorcage_charge_des_dates_du_jour(base_configuree, monkeypatch):
+    """Le dataset amorce doit dater du jour du chargement.
+
+    C'est la garantie que la demonstration ne part pas deja rouge : les dates
+    du dataset sont relatives a leur generation, et un CSV versionne vieillit
+    entre deux deploiements.
+    """
+    from api import main
+
+    monkeypatch.delenv(main.VARIABLE_REAMORCAGE, raising=False)
+    base_configuree.vider()
+    main._amorcer_base_si_vide()
+
+    with base_configuree.curseur() as cur:
+        cur.execute("SELECT MAX(connecte_le)::date AS derniere FROM connexion")
+        assert cur.fetchone()["derniere"] == date.today()
+
+
+def test_l_amorcage_ne_reecrit_pas_les_csv_du_depot(base_configuree, monkeypatch):
+    """Demarrer l'API ne doit modifier aucun fichier versionne."""
+    from api import main
+    from model import loader
+
+    monkeypatch.delenv(main.VARIABLE_REAMORCAGE, raising=False)
+    chemin = loader.chemin_csv()
+    avant = chemin.read_bytes()
+
+    base_configuree.vider()
+    main._amorcer_base_si_vide()
+
+    assert chemin.read_bytes() == avant
+
+
+def test_le_reamorcage_force_recharge_une_base_peuplee(donnees, base_configuree, monkeypatch):
+    """La variable de reamorcage vide la base et la recharge, meme peuplee."""
+    from api import main
+
+    monkeypatch.setenv(main.VARIABLE_REAMORCAGE, "1")
+    with pytest.warns(RuntimeWarning, match=main.VARIABLE_REAMORCAGE):
+        main._amorcer_base_si_vide()
+
+    with base_configuree.curseur() as cur:
+        # Le jeu de test compte 3 apprenants, le dataset complet en compte 50.
+        cur.execute("SELECT COUNT(*) AS n FROM apprenant")
+        assert cur.fetchone()["n"] == 50
+
+
 # --- Les indicateurs recalcules ---------------------------------------------
 
 

@@ -73,25 +73,63 @@ def _regenerer_datasets() -> None:
     historique_module.vider_cache()
 
 
+VARIABLE_REAMORCAGE = "LEARNER_SUCCESS_REAMORCER"
+
+
 def _amorcer_base_si_vide() -> None:
-    """Charge le dataset dans une base encore vide, une seule fois.
+    """Charge un dataset frais dans une base encore vide, une seule fois.
 
     Sur le plan gratuit de Render il n'y a pas de shell : sans cet amorcage au
     demarrage, la base creee par le blueprint reste vide, aucun mentor n'existe
     et personne ne peut se connecter. Une base deja peuplee n'est jamais
     touchee : les interventions saisies par les mentors survivent aux
     redemarrages, c'est precisement ce que la base apporte.
+
+    Le dataset est genere dans un dossier temporaire, jamais par-dessus les CSV
+    du depot. Deux raisons : demarrer l'API ne doit modifier aucun fichier
+    versionne, et les dates doivent etre relatives au jour du chargement.
+    Conditionner cette fraicheur a une variable d'environnement, comme c'etait
+    le cas, laissait une faute de frappe dans le tableau de bord produire une
+    base entierement rouge -- sans message, sans erreur, sans rien.
     """
+    import tempfile
+
+    # `Path` designe ici le parametre d'URL de FastAPI, importe plus haut :
+    # le chemin de fichier voyage donc sous un autre nom.
+    from pathlib import Path as Chemin
+
+    from data import generate_dataset, generate_historique
     from db import importer
 
-    if not importer.base_vide():
+    if os.environ.get(VARIABLE_REAMORCAGE) == "1":
+        # Echappatoire de deploiement : sans terminal sur le plan gratuit,
+        # c'est le seul moyen de recharger une base partie avec de mauvaises
+        # donnees. DESTRUCTIF -- efface aussi les interventions des mentors,
+        # et se retire du tableau de bord juste apres usage.
+        warnings.warn(
+            f"{VARIABLE_REAMORCAGE}=1 : la base est videe puis rechargee. "
+            "Retirez cette variable apres le redemarrage.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+        base_de_donnees.vider()
+    elif not importer.base_vide():
         return
-    if os.environ.get("LEARNER_SUCCESS_REGENERER_AU_DEMARRAGE") == "1":
-        # Meme raison qu'en mode CSV : les dates du dataset sont relatives au
-        # jour de generation. On les rafraichit avant le chargement initial,
-        # sinon la demonstration part deja vieillie.
-        _regenerer_datasets()
-    importer.importer_tout()
+
+    with tempfile.TemporaryDirectory() as dossier:
+        chemin_apprenants = Chemin(dossier) / "apprenants.csv"
+        chemin_historique = Chemin(dossier) / "historique.csv"
+
+        apprenants = generate_dataset.generer(seed=42)
+        generate_dataset.ecrire_csv(apprenants, chemin_apprenants)
+        generate_historique.ecrire_csv(
+            generate_historique.generer(apprenants, seed=42), chemin_historique
+        )
+
+        importer.importer_tout(
+            chemin_apprenants=chemin_apprenants,
+            chemin_historique=chemin_historique,
+        )
 
 
 @asynccontextmanager

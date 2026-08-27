@@ -6,9 +6,14 @@
 # le contenu est perdu a chaque redemarrage : c'est le mode degrade, pas le
 # mode normal.
 #
-# Le premier demarrage cree le schema puis charge le dataset : le plan gratuit
-# n'offre pas de shell, l'amorcage se fait donc dans l'application. Les
-# demarrages suivants trouvent la base peuplee et n'y touchent pas.
+# Le premier demarrage cree le schema puis charge un dataset genere du jour :
+# le plan gratuit n'offre pas de shell, l'amorcage se fait donc dans
+# l'application. Les demarrages suivants trouvent la base peuplee et n'y
+# touchent pas.
+#
+# Pour recharger une base partie avec de mauvaises donnees, ajouter
+# temporairement LEARNER_SUCCESS_REAMORCER=1, redemarrer, puis retirer la
+# variable. C'est destructif : les interventions des mentors partent avec.
 
 services:
   - type: web
@@ -26,10 +31,11 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: "3.12.8"
-      # Les dates du dataset sont relatives au jour de generation : sans
-      # regeneration, une instance deployee vieillit et affiche tout le monde
-      # en rouge. En mode CSV, elle a lieu a chaque demarrage ; en base,
-      # uniquement avant l'amorcage initial.
+      # Mode CSV uniquement. Les dates du dataset sont relatives au jour de
+      # generation : sans regeneration, une instance deployee vieillit et
+      # affiche tout le monde en rouge. Sans effet avec DATABASE_URL :
+      # l'amorcage de la base genere toujours un dataset du jour, sans
+      # dependre d'aucune variable.
       - key: LEARNER_SUCCESS_REGENERER_AU_DEMARRAGE
         value: "1"
       # Secret de signature des jetons mentor. Genere par Render, jamais
