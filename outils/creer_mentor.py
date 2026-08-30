@@ -162,6 +162,12 @@ def creer(arguments, mentors) -> None:
 
     nom = arguments.nom or _demander("Nom complet", "le nom")
 
+    # L'adresse ne sert qu'aux notifications : un mentor sans adresse travaille
+    # normalement, il n'est simplement pas prevenu par mail.
+    email = arguments.email
+    if email is None:
+        email = _demander("Adresse e-mail (vide = pas de notification)", "l'e-mail")
+
     cohortes = arguments.cohortes
     if cohortes is None:
         connues = _cohortes_connues(mentors)
@@ -213,6 +219,11 @@ def main() -> None:
     )
     parseur.add_argument("--identifiant", help="ex. fatou.sarr")
     parseur.add_argument("--nom", help='ex. "Fatou Sarr"')
+    parseur.add_argument(
+        "--email",
+        help="adresse pour les notifications d'alertes. Sans elle, le mentor "
+        "voit ses alertes dans l'application mais ne recoit aucun mail.",
+    )
     parseur.add_argument(
         "--cohortes",
         type=lambda v: [c.strip() for c in v.split("|") if c.strip()],

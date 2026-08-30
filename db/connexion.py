@@ -149,7 +149,7 @@ def vider() -> None:
             TRUNCATE utilisateur, connexion, mentor, apprenant, cohorte,
                      inscription, mentor_cohorte, seance, presence, module,
                      module_termine, projet, livrable, intervention,
-                     situation_temporaire
+                     situation_temporaire, alerte, score_observe
             RESTART IDENTITY CASCADE
             """
         )

@@ -76,18 +76,21 @@ def _inserer_utilisateur(
     nom: str,
     mot_de_passe_hash: str | None = None,
     derniere_connexion: datetime | None = None,
+    email: str | None = None,
 ) -> int:
     cur.execute(
         """
-        INSERT INTO utilisateur (identifiant, nom, mot_de_passe_hash, derniere_connexion_le)
-        VALUES (%s, %s, %s, %s)
+        INSERT INTO utilisateur
+               (identifiant, nom, email, mot_de_passe_hash, derniere_connexion_le)
+        VALUES (%s, %s, %s, %s, %s)
         ON CONFLICT (identifiant) DO UPDATE
             SET nom = EXCLUDED.nom,
+                email = EXCLUDED.email,
                 mot_de_passe_hash = EXCLUDED.mot_de_passe_hash,
                 derniere_connexion_le = EXCLUDED.derniere_connexion_le
         RETURNING id
         """,
-        (identifiant, nom, mot_de_passe_hash, derniere_connexion),
+        (identifiant, nom, email, mot_de_passe_hash, derniere_connexion),
     )
     return cur.fetchone()["id"]
 
@@ -102,6 +105,7 @@ def importer_mentors(cur, cohortes: dict[str, int], chemin: Path | str | None = 
             identifiant=str(ligne["mentor_id"]),
             nom=str(ligne["nom"]),
             mot_de_passe_hash=str(ligne.get(mentors_module.COLONNE_MOT_DE_PASSE, "") or "") or None,
+            email=str(ligne.get(mentors_module.COLONNE_EMAIL, "") or "").strip() or None,
         )
         cur.execute(
             """

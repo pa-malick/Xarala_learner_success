@@ -14,6 +14,8 @@ frontend/.vite/
 # Suivi mentor : donnees d'execution, propres a chaque poste
 data/interventions.json
 data/situations.json
+data/alertes.json
+data/scores_observes.json
 *.json.tmp
 
 # Environnement / editeurs

@@ -6,6 +6,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
+from model.alertes import MotifCloture
 from model.reengagement import EtatReengagement
 from model.scoring import Score
 from model.suivi import Cause, TypeAction
@@ -225,3 +226,90 @@ class ActivitePostInterventionOut(BaseModel):
     periode_fin: date
     resume: ResumeActiviteOut | None
     journal: list[JourneeOut]
+
+
+# --- Alertes automatiques ----------------------------------------------------
+
+
+class AlerteOut(BaseModel):
+    alerte_id: str = Field(examples=["3f1c9a2b7d40"])
+    apprenant_id: str = Field(examples=["APP001"])
+    nom: str
+    cohorte: str
+    score: Score = Field(description="Niveau au moment du signalement")
+    score_precedent: Score | None = Field(
+        default=None,
+        description="Niveau observe au scan precedent. Absent a la premiere detection.",
+    )
+    declenchee_le: datetime
+    raisons: list[RaisonOut] = Field(
+        description="Regles declenchees au moment du signalement, figees telles quelles"
+    )
+    mise_a_jour_le: datetime | None = Field(
+        default=None, description="Renseigne quand l'alerte a ete aggravee"
+    )
+    cloturee_le: datetime | None = None
+    motif_cloture: MotifCloture | None = None
+    traitee_par: str | None = Field(
+        default=None, description="Mentor ayant traite l'alerte"
+    )
+    en_cours: bool
+
+
+class ListeAlertesOut(BaseModel):
+    total: int
+    ouvertes: int = Field(description="Alertes encore a traiter, pour le badge du front")
+    rouges: int = Field(description="Parmi les ouvertes, celles de niveau rouge")
+    alertes: list[AlerteOut]
+
+
+class MessageOut(BaseModel):
+    """Un mail redige, pret a etre expedie par l'appelant."""
+
+    destinataire: str = Field(examples=["fatou.sarr@xarala.sn"])
+    mentor_id: str = Field(examples=["fatou.sarr"])
+    sujet: str = Field(examples=["2 apprenants signales - dont 1 en risque eleve"])
+    texte: str
+
+
+class NotificationsOut(BaseModel):
+    """Ce que la passe a envoye aux mentors, et sinon pourquoi."""
+
+    envoyes: int
+    echecs: int
+    raison: str | None = Field(
+        default=None,
+        description=(
+            "Renseigne quand rien n'est parti : aucun transport configure, "
+            "premier passage, aucun mentor concerne, ou erreur d'envoi."
+        ),
+    )
+    a_envoyer: list[MessageOut] = Field(
+        default_factory=list,
+        description=(
+            "Mails rediges que l'API n'a pas expedies, faute de transport "
+            "configure. Un automate (Make, n8n) peut les envoyer avec sa "
+            "propre connexion. Vide des que l'API envoie elle-meme."
+        ),
+    )
+
+
+class RapportScanOut(BaseModel):
+    """Ce qu'une passe de detection a change. Retour de POST /alertes/scan."""
+
+    date_scan: datetime
+    apprenants_examines: int
+    premier_passage: bool = Field(
+        description=(
+            "Vrai quand la detection tournait pour la premiere fois : elle a "
+            "memorise les scores sans rien signaler, faute de point de "
+            "comparaison. Les passages suivants signalent les changements."
+        )
+    )
+    nouvelles: int
+    aggravees: int
+    cloturees: int
+    alertes: list[AlerteOut] = Field(
+        description="Alertes ouvertes ou aggravees par cette passe"
+    )
+    notifications: NotificationsOut

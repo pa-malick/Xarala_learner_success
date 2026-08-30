@@ -10,11 +10,13 @@ from fastapi.testclient import TestClient
 
 from api.main import (
     app,
+    get_alertes,
     get_historique,
     get_mentors,
     get_repository,
     get_suivi,
 )
+from model.alertes import AlerteRepository
 from model.auth import creer_jeton, hacher
 from model import historique as historique_module
 from model import loader
@@ -67,14 +69,14 @@ HACHAGE_TEST = hacher(MOT_DE_PASSE_TEST)
 
 # Quatre profils de mentor : multi-cohortes, mono-cohorte, un mentor sans
 # aucune cohorte attribuee (cas limite a ne pas oublier), et un mentor dont le
-# referentiel ne porte aucun mot de passe : il ne doit jamais pouvoir se
-# connecter.
+# referentiel ne porte ni mot de passe ni adresse : il ne doit jamais pouvoir
+# se connecter, et aucune notification ne peut l'atteindre.
 LIGNES_MENTORS = f"""\
-mentor_id,nom,cohortes,mot_de_passe_hash
-papa.malick,Papa Malick,Cohorte A|Cohorte B,{HACHAGE_TEST}
-mono.cohorte,Mono Cohorte,Cohorte A,{HACHAGE_TEST}
-sans.cohorte,Sans Cohorte,,{HACHAGE_TEST}
-sans.mot.de.passe,Sans Mot De Passe,Cohorte A,
+mentor_id,nom,cohortes,email,mot_de_passe_hash
+papa.malick,Papa Malick,Cohorte A|Cohorte B,papa.malick@xarala.example,{HACHAGE_TEST}
+mono.cohorte,Mono Cohorte,Cohorte A,mono.cohorte@xarala.example,{HACHAGE_TEST}
+sans.cohorte,Sans Cohorte,,sans.cohorte@xarala.example,{HACHAGE_TEST}
+sans.mot.de.passe,Sans Mot De Passe,Cohorte A,,
 """
 
 # Le mentor par defaut des tests : il couvre les deux cohortes du dataset, donc
@@ -151,16 +153,27 @@ def suivi(tmp_path: Path) -> SuiviRepository:
 
 
 @pytest.fixture
+def alertes(tmp_path: Path) -> AlerteRepository:
+    """Alertes isolees par test : rien n'est ecrit dans data/."""
+    return AlerteRepository(
+        chemin_alertes=tmp_path / "alertes.json",
+        chemin_scores=tmp_path / "scores_observes.json",
+    )
+
+
+@pytest.fixture
 def client(
     repo: ApprenantRepository,
     historique: HistoriqueRepository,
     suivi: SuiviRepository,
     mentors: MentorRepository,
+    alertes: AlerteRepository,
 ) -> TestClient:
     app.dependency_overrides[get_repository] = lambda: repo
     app.dependency_overrides[get_historique] = lambda: historique
     app.dependency_overrides[get_suivi] = lambda: suivi
     app.dependency_overrides[get_mentors] = lambda: mentors
+    app.dependency_overrides[get_alertes] = lambda: alertes
     # Client authentifie par defaut : toutes les routes de donnees exigent un
     # jeton, et la plupart des tests ne portent pas sur l'authentification.
     yield TestClient(app, headers=entete_mentor())
@@ -173,11 +186,13 @@ def client_anonyme(
     historique: HistoriqueRepository,
     suivi: SuiviRepository,
     mentors: MentorRepository,
+    alertes: AlerteRepository,
 ) -> TestClient:
     """Client sans jeton : pour verifier que les routes protegees refusent."""
     app.dependency_overrides[get_repository] = lambda: repo
     app.dependency_overrides[get_historique] = lambda: historique
     app.dependency_overrides[get_suivi] = lambda: suivi
     app.dependency_overrides[get_mentors] = lambda: mentors
+    app.dependency_overrides[get_alertes] = lambda: alertes
     yield TestClient(app)
     app.dependency_overrides.clear()

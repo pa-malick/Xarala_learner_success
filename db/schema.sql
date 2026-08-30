@@ -27,6 +27,16 @@ DO $$ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
+DO $$ BEGIN
+    CREATE TYPE niveau_score AS ENUM ('vert', 'orange', 'rouge');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+DO $$ BEGIN
+    CREATE TYPE motif_cloture AS ENUM ('intervention', 'retour_au_vert');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
 -- --------------------------------------------------------------------------
 -- Identites
 -- --------------------------------------------------------------------------
@@ -186,6 +196,50 @@ CREATE UNIQUE INDEX IF NOT EXISTS situation_ouverte_unique
     ON situation_temporaire (apprenant_id) WHERE cloturee_le IS NULL;
 
 -- --------------------------------------------------------------------------
+-- Detection automatique : ce que le scoring seul ne peut pas savoir
+-- --------------------------------------------------------------------------
+--
+-- Le principe « rien de derive n'est stocke » tient toujours : ces deux tables
+-- ne stockent pas un score, elles stockent une *histoire*. Le score du jour se
+-- recalcule ; le fait qu'un apprenant etait vert hier et rouge ce matin, non.
+-- Sans cette memoire, impossible de distinguer un decrochage qui vient d'avoir
+-- lieu d'une situation connue depuis trois semaines.
+
+-- Dernier score vu par la detection, un par apprenant. C'est le point de
+-- comparaison du scan suivant, rien d'autre.
+CREATE TABLE IF NOT EXISTS score_observe (
+    apprenant_id  INTEGER      PRIMARY KEY REFERENCES apprenant(id) ON DELETE CASCADE,
+    score         niveau_score NOT NULL,
+    observe_le    TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
+-- Le signalement lui-meme. `raisons` fige les regles declenchees ce jour-la :
+-- les indicateurs auront bouge quand le mentor ouvrira l'alerte, et il doit
+-- voir ce qui a alerte, pas ce qui est vrai maintenant.
+CREATE TABLE IF NOT EXISTS alerte (
+    id               BIGSERIAL    PRIMARY KEY,
+    apprenant_id     INTEGER      NOT NULL REFERENCES apprenant(id) ON DELETE CASCADE,
+    score            niveau_score NOT NULL,
+    score_precedent  niveau_score,
+    raisons          JSONB        NOT NULL DEFAULT '[]'::jsonb,
+    declenchee_le    TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    mise_a_jour_le   TIMESTAMPTZ,
+    cloturee_le      TIMESTAMPTZ,
+    motif_cloture    motif_cloture,
+    traitee_par      INTEGER      REFERENCES mentor(id),
+    -- Une alerte fermee dit toujours pourquoi elle l'a ete.
+    CONSTRAINT alerte_cloture_coherente CHECK (
+        (cloturee_le IS NULL AND motif_cloture IS NULL)
+     OR (cloturee_le IS NOT NULL AND motif_cloture IS NOT NULL))
+);
+
+-- Une seule alerte ouverte par apprenant : c'est la regle qui empeche un
+-- apprenant rouge depuis trois semaines de produire vingt-et-une alertes.
+-- L'index la tient meme si le code se trompe.
+CREATE UNIQUE INDEX IF NOT EXISTS alerte_ouverte_unique
+    ON alerte (apprenant_id) WHERE cloturee_le IS NULL;
+
+-- --------------------------------------------------------------------------
 -- Index de lecture : les requetes les plus frequentes
 -- --------------------------------------------------------------------------
 
@@ -199,6 +253,8 @@ CREATE INDEX IF NOT EXISTS intervention_par_apprenant
     ON intervention (apprenant_id, enregistree_le DESC);
 CREATE INDEX IF NOT EXISTS module_termine_par_apprenant
     ON module_termine (apprenant_id, termine_le);
+CREATE INDEX IF NOT EXISTS alerte_par_apprenant
+    ON alerte (apprenant_id, declenchee_le DESC);
 
 -- --------------------------------------------------------------------------
 -- Les indicateurs : tout ce que le scoring lit

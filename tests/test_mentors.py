@@ -305,6 +305,7 @@ ROUTES_PROTEGEES = [
     ("GET", "/apprenants/APP001/situation-temporaire"),
     ("GET", "/apprenants/APP001/reengagement"),
     ("GET", "/apprenants/APP001/activite-post-intervention"),
+    ("GET", "/alertes"),
     ("GET", "/cohortes"),
     ("GET", "/cohortes/Cohorte A/apprenants"),
     ("GET", "/mentors"),

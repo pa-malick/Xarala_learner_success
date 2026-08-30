@@ -12,11 +12,13 @@ depuis `presence`, `connexion` et `module_termine`.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from typing import Any
 
 from db import connexion as base
+from model.alertes import Alerte, AucuneAlerteOuverte, MotifCloture
 from model.auth import HACHAGE_LEURRE, hacher, verifier_mot_de_passe
 from model.historique import PERIODE_RECENTE_JOURS
 from model.mentors import (
@@ -217,6 +219,7 @@ class MentorRepositoryPG:
             mentor_id=ligne["identifiant"],
             nom=ligne["nom"],
             cohortes=list(ligne["cohortes"] or []),
+            email=(ligne["email"] or "").strip() or None,
             mot_de_passe_hash=ligne["mot_de_passe_hash"] or "",
         )
 
@@ -224,7 +227,7 @@ class MentorRepositoryPG:
         with base.curseur() as cur:
             cur.execute(
                 f"""
-                SELECT u.identifiant, u.nom, u.mot_de_passe_hash,
+                SELECT u.identifiant, u.nom, u.email, u.mot_de_passe_hash,
                        COALESCE(ARRAY_AGG(c.nom ORDER BY c.nom)
                                 FILTER (WHERE c.nom IS NOT NULL), '{{}}') AS cohortes
                   FROM mentor m
@@ -232,7 +235,7 @@ class MentorRepositoryPG:
                   LEFT JOIN mentor_cohorte mc ON mc.mentor_id = m.id
                   LEFT JOIN cohorte c     ON c.id = mc.cohorte_id
                  {condition}
-                 GROUP BY u.identifiant, u.nom, u.mot_de_passe_hash
+                 GROUP BY u.identifiant, u.nom, u.email, u.mot_de_passe_hash
                  ORDER BY u.identifiant
                 """,
                 parametres,
@@ -263,6 +266,7 @@ class MentorRepositoryPG:
         nom: str,
         mot_de_passe: str,
         cohortes: list[str] | None = None,
+        email: str | None = None,
     ) -> Mentor:
         """Cree l'utilisateur, le mentor et ses rattachements en une transaction.
 
@@ -289,10 +293,10 @@ class MentorRepositoryPG:
 
             cur.execute(
                 """
-                INSERT INTO utilisateur (identifiant, nom, mot_de_passe_hash)
-                VALUES (%s, %s, %s) RETURNING id
+                INSERT INTO utilisateur (identifiant, nom, email, mot_de_passe_hash)
+                VALUES (%s, %s, %s, %s) RETURNING id
                 """,
-                (mentor_id, nom, hacher(mot_de_passe)),
+                (mentor_id, nom, (email or "").strip() or None, hacher(mot_de_passe)),
             )
             utilisateur_id = cur.fetchone()["id"]
 
@@ -529,3 +533,240 @@ class SuiviRepositoryPG:
             raise AucuneSituationOuverte(apprenant_id)
 
         return self._vers_situation({**ligne, "apprenant_id": apprenant_id})
+
+
+# --- Alertes automatiques ----------------------------------------------------
+
+
+class AlerteRepositoryPG:
+    """Alertes et derniers scores observes, persistes en base.
+
+    Meme interface que `model.alertes.AlerteRepository`. Une difference de
+    fond : la cohorte n'est pas figee dans l'alerte mais lue depuis
+    l'inscription en cours, comme partout ailleurs dans le schema. Une alerte
+    suit donc l'apprenant s'il change de cohorte, et reste visible par le
+    mentor qui en a la charge aujourd'hui.
+    """
+
+    # Toutes les lectures repassent par cette projection : une alerte n'a de
+    # sens qu'accompagnee du nom et de la cohorte de l'apprenant.
+    _SELECT = """
+        SELECT al.id, a.reference AS apprenant_id, u.nom, c.nom AS cohorte,
+               al.score, al.score_precedent, al.raisons, al.declenchee_le,
+               al.mise_a_jour_le, al.cloturee_le, al.motif_cloture,
+               um.identifiant AS traitee_par
+          FROM alerte al
+          JOIN apprenant a         ON a.id = al.apprenant_id
+          JOIN utilisateur u       ON u.id = a.utilisateur_id
+          LEFT JOIN inscription i  ON i.apprenant_id = a.id AND i.sortie_le IS NULL
+          LEFT JOIN cohorte c      ON c.id = i.cohorte_id
+          LEFT JOIN mentor m       ON m.id = al.traitee_par
+          LEFT JOIN utilisateur um ON um.id = m.utilisateur_id
+    """
+
+    @staticmethod
+    def _vers_alerte(ligne: dict[str, Any]) -> Alerte:
+        return Alerte(
+            alerte_id=str(ligne["id"]),
+            apprenant_id=ligne["apprenant_id"],
+            nom=ligne["nom"],
+            cohorte=ligne["cohorte"] or "",
+            score=Score(ligne["score"]),
+            score_precedent=(
+                Score(ligne["score_precedent"]) if ligne["score_precedent"] else None
+            ),
+            declenchee_le=ligne["declenchee_le"],
+            raisons=ligne["raisons"] or [],
+            mise_a_jour_le=ligne["mise_a_jour_le"],
+            cloturee_le=ligne["cloturee_le"],
+            motif_cloture=(
+                MotifCloture(ligne["motif_cloture"]) if ligne["motif_cloture"] else None
+            ),
+            traitee_par=ligne["traitee_par"],
+        )
+
+    def _par_id(self, identifiant: int) -> Alerte | None:
+        with base.curseur() as cur:
+            cur.execute(self._SELECT + " WHERE al.id = %s", (identifiant,))
+            ligne = cur.fetchone()
+        return self._vers_alerte(ligne) if ligne else None
+
+    # --- derniers scores observes --------------------------------------------
+
+    def scores_observes(self) -> dict[str, Score]:
+        with base.curseur() as cur:
+            cur.execute(
+                """
+                SELECT a.reference AS apprenant_id, s.score
+                  FROM score_observe s
+                  JOIN apprenant a ON a.id = s.apprenant_id
+                """
+            )
+            return {
+                ligne["apprenant_id"]: Score(ligne["score"])
+                for ligne in cur.fetchall()
+            }
+
+    def enregistrer_scores(self, scores: dict[str, Score]) -> None:
+        """Ecrit le score du jour de chaque apprenant, en une transaction.
+
+        `ON CONFLICT` plutot qu'un DELETE suivi d'un INSERT : le scan tourne
+        pendant que des mentors lisent, et la table ne doit jamais etre vide.
+        """
+        if not scores:
+            return
+        parametres = [
+            (Score(score).value, apprenant_id.casefold())
+            for apprenant_id, score in scores.items()
+        ]
+        with base.curseur() as cur:
+            cur.executemany(
+                """
+                INSERT INTO score_observe (apprenant_id, score, observe_le)
+                SELECT a.id, %s::niveau_score, now()
+                  FROM apprenant a
+                 WHERE LOWER(a.reference) = %s
+                ON CONFLICT (apprenant_id) DO UPDATE
+                    SET score = EXCLUDED.score, observe_le = EXCLUDED.observe_le
+                """,
+                parametres,
+            )
+
+    # --- alertes -------------------------------------------------------------
+
+    def lister(
+        self,
+        cohortes: Sequence[str] | None = None,
+        ouvertes_seulement: bool = True,
+    ) -> list[Alerte]:
+        """Alertes, des plus graves aux plus recentes.
+
+        Le tri par `score DESC` suit l'ordre de declaration du type
+        `niveau_score` (vert, orange, rouge) : le rouge remonte en tete sans
+        qu'aucun CASE ne soit necessaire.
+        """
+        conditions: list[str] = []
+        parametres: list[Any] = []
+        if ouvertes_seulement:
+            conditions.append("al.cloturee_le IS NULL")
+        if cohortes is not None:
+            if not cohortes:
+                return []
+            conditions.append("LOWER(c.nom) = ANY(%s)")
+            parametres.append([c.casefold() for c in cohortes])
+
+        requete = self._SELECT
+        if conditions:
+            requete += " WHERE " + " AND ".join(conditions)
+        requete += " ORDER BY al.score DESC, al.declenchee_le DESC"
+
+        with base.curseur() as cur:
+            cur.execute(requete, parametres)
+            return [self._vers_alerte(ligne) for ligne in cur.fetchall()]
+
+    def ouverte(self, apprenant_id: str) -> Alerte | None:
+        with base.curseur() as cur:
+            cur.execute(
+                self._SELECT
+                + " WHERE LOWER(a.reference) = %s AND al.cloturee_le IS NULL",
+                (apprenant_id.casefold(),),
+            )
+            ligne = cur.fetchone()
+        return self._vers_alerte(ligne) if ligne else None
+
+    def obtenir(self, alerte_id: str) -> Alerte | None:
+        # L'identifiant vient de l'URL : un texte qui n'est pas un entier n'est
+        # pas une erreur de base, c'est simplement une alerte introuvable.
+        if not str(alerte_id).isdigit():
+            return None
+        return self._par_id(int(alerte_id))
+
+    def ouvrir(
+        self, apprenant: dict[str, Any], score_precedent: Score | None = None
+    ) -> Alerte:
+        with base.curseur() as cur:
+            cur.execute(
+                """
+                INSERT INTO alerte (apprenant_id, score, score_precedent, raisons)
+                SELECT a.id, %s::niveau_score, %s::niveau_score, %s::jsonb
+                  FROM apprenant a
+                 WHERE LOWER(a.reference) = %s
+                RETURNING id
+                """,
+                (
+                    Score(apprenant["score"]).value,
+                    Score(score_precedent).value if score_precedent else None,
+                    json.dumps(apprenant.get("raisons") or [], default=str),
+                    apprenant["apprenant_id"].casefold(),
+                ),
+            )
+            ligne = cur.fetchone()
+
+        if ligne is None:
+            raise ValueError(
+                f"Apprenant introuvable : impossible d'ouvrir une alerte pour "
+                f"'{apprenant['apprenant_id']}'."
+            )
+        return self._par_id(ligne["id"])
+
+    def aggraver(self, apprenant_id: str, apprenant: dict[str, Any]) -> Alerte:
+        with base.curseur() as cur:
+            cur.execute(
+                """
+                UPDATE alerte al
+                   SET score_precedent = al.score,
+                       score = %s::niveau_score,
+                       raisons = %s::jsonb,
+                       mise_a_jour_le = now()
+                  FROM apprenant a
+                 WHERE a.id = al.apprenant_id
+                   AND LOWER(a.reference) = %s
+                   AND al.cloturee_le IS NULL
+                RETURNING al.id
+                """,
+                (
+                    Score(apprenant["score"]).value,
+                    json.dumps(apprenant.get("raisons") or [], default=str),
+                    apprenant_id.casefold(),
+                ),
+            )
+            ligne = cur.fetchone()
+
+        if ligne is None:
+            raise AucuneAlerteOuverte(apprenant_id)
+        return self._par_id(ligne["id"])
+
+    def cloturer(
+        self,
+        apprenant_id: str,
+        motif: MotifCloture,
+        par: str | None = None,
+    ) -> Alerte | None:
+        """Ferme l'alerte ouverte de cet apprenant, ou None s'il n'y en a pas."""
+        with base.curseur() as cur:
+            cur.execute(
+                """
+                UPDATE alerte al
+                   SET cloturee_le = now(),
+                       motif_cloture = %s::motif_cloture,
+                       traitee_par = (
+                           SELECT m.id
+                             FROM mentor m
+                             JOIN utilisateur u ON u.id = m.utilisateur_id
+                            WHERE LOWER(u.identifiant) = %s
+                       )
+                  FROM apprenant a
+                 WHERE a.id = al.apprenant_id
+                   AND LOWER(a.reference) = %s
+                   AND al.cloturee_le IS NULL
+                RETURNING al.id
+                """,
+                (
+                    MotifCloture(motif).value,
+                    par.casefold() if par else None,
+                    apprenant_id.casefold(),
+                ),
+            )
+            ligne = cur.fetchone()
+
+        return self._par_id(ligne["id"]) if ligne else None
