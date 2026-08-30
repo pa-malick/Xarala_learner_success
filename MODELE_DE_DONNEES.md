@@ -242,6 +242,50 @@ séance réelle à laquelle l'apprenant n'était pas.
 | `ouverte_le` | TIMESTAMPTZ | NOT NULL · DEFAULT now() |
 | `cloturee_le` | TIMESTAMPTZ | NULL = situation en cours |
 
+### score_observe
+
+Dernier score vu par la détection automatique, un par apprenant.
+
+| Colonne | Type | Contrainte |
+|---|---|---|
+| `apprenant_id` | INTEGER | **PK** · FK → `apprenant` |
+| `score` | niveau_score | NOT NULL · `vert` / `orange` / `rouge` |
+| `observe_le` | TIMESTAMPTZ | NOT NULL · DEFAULT now() |
+
+Cette table stocke bien un score — et c'est la seule. Elle ne contredit pas la
+règle « le niveau de risque n'est pas stocké » (voir plus bas) : ce n'est pas
+*le* score de l'apprenant, celui-là reste recalculé à chaque consultation. C'est
+la **mémoire du passage précédent**, qui ne sert qu'à une comparaison. Sans
+elle, impossible de distinguer « rouge depuis trois semaines » de « rouge depuis
+ce matin » : le premier ne doit rien déclencher, le second si.
+
+### alerte
+
+Le signalement automatique lui-même.
+
+| Colonne | Type | Contrainte |
+|---|---|---|
+| `id` | BIGSERIAL | **PK** |
+| `apprenant_id` | INTEGER | NOT NULL · FK → `apprenant` |
+| `score` | niveau_score | NOT NULL · niveau au moment du signalement |
+| `score_precedent` | niveau_score | NULL = première détection |
+| `raisons` | JSONB | NOT NULL · règles déclenchées, figées |
+| `declenchee_le` | TIMESTAMPTZ | NOT NULL · DEFAULT now() |
+| `mise_a_jour_le` | TIMESTAMPTZ | NULL tant que l'alerte n'a pas été aggravée |
+| `cloturee_le` | TIMESTAMPTZ | NULL = alerte à traiter |
+| `motif_cloture` | motif_cloture | `intervention` / `retour_au_vert` |
+| `traitee_par` | INTEGER | FK → `mentor` · NULL si clôture automatique |
+
+Un index partiel `UNIQUE (apprenant_id) WHERE cloturee_le IS NULL` garantit
+**une seule alerte ouverte par apprenant** : un apprenant rouge depuis trois
+semaines ne peut pas produire vingt-et-une alertes, même si le code se trompe.
+Même mécanisme que pour `situation_temporaire`.
+
+`raisons` est le seul champ dérivé conservé du schéma, et c'est délibéré : le
+mentor qui ouvre une alerte deux jours plus tard doit voir *ce qui a alerté ce
+jour-là*, pas ce qui est vrai maintenant. Recalculé, ce champ raconterait autre
+chose que le signalement.
+
 ---
 
 ## Ce que le scoring lit, et d'où
@@ -293,6 +337,11 @@ consultation, depuis les règles et les données du moment.
 **Pourquoi :** un score stocké se périme dès que l'activité change, et devient
 modifiable à la main — donc contestable. Recalculé, il est toujours juste et
 toujours justifiable.
+
+**La seule exception**, `score_observe`, ne dit pas où en est l'apprenant mais
+où il en était au passage précédent : c'est une trace d'observation, pas un
+indicateur. Rien ne l'affiche, rien ne s'en sert pour décider d'un feu — elle
+sert uniquement à repérer le *changement*, qui, lui, ne se recalcule pas.
 
 ### 2. Rien de dérivé n'est dupliqué
 
@@ -365,6 +414,7 @@ seule couche.
 | `model/auth.py` | Inchangé — le hachage et les jetons ne dépendent pas du stockage |
 | `model/scoring.py` | Inchangé |
 | `model/reengagement.py` | Inchangé |
+| `model/alertes.py` | **Remplacé** — tables `alerte` et `score_observe` au lieu des JSON |
 | `api/` | Inchangé |
 | `frontend/` | Inchangé |
 

@@ -3,17 +3,28 @@
 from __future__ import annotations
 
 import os
+import secrets
 import warnings
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
 
-from fastapi import Body, Depends, FastAPI, HTTPException, Path, Query, status
+from fastapi import (
+    Body,
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Path,
+    Query,
+    status,
+)
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from api.schemas import (
     ActivitePostInterventionOut,
     ActiviteRecenteOut,
+    AlerteOut,
     ApprenantDetailOut,
     CohortesOut,
     ConnexionIn,
@@ -23,21 +34,28 @@ from api.schemas import (
     ListeApprenantsCohorteOut,
     ListeApprenantsOut,
     ListeInterventionsOut,
+    ListeAlertesOut,
     ListeMentorsOut,
     MentorOut,
+    MessageOut,
+    NotificationsOut,
+    RapportScanOut,
     ReengagementOut,
     SituationTemporaireIn,
     SituationTemporaireOut,
     SuiviSituationsOut,
 )
 from db import connexion as base_de_donnees
+from model import alertes as moteur_alertes
 from model import auth
+from model import notifications
 from model import reengagement as moteur_reengagement
 from model.historique import (
     PERIODE_RECENTE_JOURS,
     HistoriqueRepository,
     resumer,
 )
+from model.alertes import Alerte, AlerteRepository, MotifCloture
 from model.mentors import IdentifiantsInvalides, Mentor, MentorRepository
 from model.repository import ApprenantRepository
 from model.scoring import Score
@@ -240,6 +258,14 @@ def get_mentors():
     return MentorRepository()
 
 
+def get_alertes():
+    if _en_base():
+        from db.repositories import AlerteRepositoryPG
+
+        return AlerteRepositoryPG()
+    return AlerteRepository()
+
+
 schema_jeton = HTTPBearer(
     description="Jeton obtenu via POST /auth/login, en-tete `Authorization: Bearer ...`"
 )
@@ -278,6 +304,7 @@ Repo = Annotated[Any, Depends(get_repository)]
 Historique = Annotated[Any, Depends(get_historique)]
 Suivi = Annotated[Any, Depends(get_suivi)]
 Mentors = Annotated[Any, Depends(get_mentors)]
+Alertes = Annotated[Any, Depends(get_alertes)]
 Connecte = Annotated[Mentor, Depends(mentor_connecte)]
 
 IdApprenant = Annotated[str, Path(examples=["APP001"])]
@@ -308,6 +335,29 @@ def _apprenant_autorise(repo: Any, mentor: Mentor, apprenant_id: str) -> dict:
         )
     _verifier_acces_cohorte(mentor, apprenant["cohorte"])
     return apprenant
+
+
+def _vers_alerte_out(alerte: Alerte) -> AlerteOut:
+    return AlerteOut(**vars(alerte), en_cours=alerte.en_cours)
+
+
+def _detecter(repo: Any, alertes: Any, suivi: Any) -> moteur_alertes.RapportScan:
+    """Passe de detection, silencieuse en cas d'echec.
+
+    La detection est un service rendu par-dessus la lecture : si elle echoue
+    (fichier de suivi illisible, base momentanement indisponible), le tableau de
+    bord doit quand meme s'afficher. L'erreur ne doit donc pas remonter au front
+    -- elle ferait disparaitre la liste des apprenants pour un probleme d'alerte.
+    """
+    try:
+        return moteur_alertes.scanner(repo, alertes, suivi)
+    except Exception as erreur:  # pragma: no cover - filet de securite
+        warnings.warn(
+            f"Detection automatique interrompue : {erreur}",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+        return moteur_alertes.RapportScan(date_scan=moteur_alertes.maintenant())
 
 
 def _vers_situation_out(situation: SituationTemporaire) -> dict:
@@ -382,6 +432,9 @@ def racine() -> dict:
             "/apprenants/{apprenant_id}/situation-temporaire",
             "/apprenants/{apprenant_id}/reengagement",
             "/apprenants/{apprenant_id}/activite-post-intervention",
+            "/alertes",
+            "/alertes/scan",
+            "/alertes/{alerte_id}/traiter",
             "/cohortes",
             "/cohortes/{cohorte}/apprenants",
             "/mentors",
@@ -398,12 +451,20 @@ def racine() -> dict:
 )
 def lister_apprenants(
     repo: Repo,
+    alertes: Alertes,
+    suivi: Suivi,
     mentor: Connecte,
     score: Annotated[
         Score | None, Query(description="Filtre optionnel sur le niveau de score")
     ] = None,
 ) -> ListeApprenantsOut:
-    """Apprenants des cohortes du mentor connecte, et d'elles seules."""
+    """Apprenants des cohortes du mentor connecte, et d'elles seules.
+
+    L'ouverture du tableau de bord declenche une passe de detection : c'est le
+    moment ou les donnees sont de toute facon relues, et cela garantit que les
+    alertes sont a jour meme si le scan planifie n'a pas tourne.
+    """
+    _detecter(repo, alertes, suivi)
     apprenants = repo.lister(score=score, cohortes=mentor.cohortes)
     return ListeApprenantsOut(
         total=len(apprenants),
@@ -561,6 +622,7 @@ def lister_interventions(
 def enregistrer_intervention(
     repo: Repo,
     suivi: Suivi,
+    alertes: Alertes,
     mentor: Connecte,
     apprenant_id: IdApprenant,
     intervention: Annotated[InterventionIn, Body()],
@@ -580,6 +642,12 @@ def enregistrer_intervention(
         note=intervention.note,
         cause=intervention.cause,
         date_intervention=intervention.date,
+    )
+
+    # Le mentor a agi : l'alerte a rempli son role et sort de la liste a
+    # traiter. Sans cela, il faudrait la fermer a la main apres chaque appel.
+    alertes.cloturer(
+        apprenant["apprenant_id"], MotifCloture.INTERVENTION, par=mentor.mentor_id
     )
     return InterventionOut(**vars(enregistree))
 
@@ -751,3 +819,179 @@ def activite_post_intervention(
         resume=resumer(journal),
         journal=journal,
     )
+
+
+# --- Alertes automatiques ----------------------------------------------------
+#
+# La detection tourne a deux moments : quand un mentor ouvre son tableau de bord
+# (`GET /apprenants` et `GET /alertes`), et quand un planificateur externe
+# appelle `POST /alertes/scan`. Le second existe parce que le premier ne suffit
+# pas : un apprenant qui decroche pendant que personne ne se connecte doit quand
+# meme etre signale des le lendemain.
+
+VARIABLE_CLE_SCAN = "LEARNER_SUCCESS_CLE_SCAN"
+
+schema_jeton_optionnel = HTTPBearer(auto_error=False)
+
+
+def autorisation_scan(
+    mentors: Mentors,
+    identifiants: Annotated[
+        HTTPAuthorizationCredentials | None, Depends(schema_jeton_optionnel)
+    ] = None,
+    cle: Annotated[
+        str | None,
+        Header(
+            alias="X-Cle-Scan",
+            description=(
+                "Cle du planificateur, comparee a LEARNER_SUCCESS_CLE_SCAN. "
+                "Alternative au jeton mentor pour un appel automatise."
+            ),
+        ),
+    ] = None,
+) -> str:
+    """Auteur du scan : un mentor connecte, ou le planificateur.
+
+    Un cron n'a pas de session : lui demander un jeton mentor obligerait a
+    stocker un mot de passe quelque part. Il presente donc une cle dediee,
+    comparee en temps constant. Sans cle configuree, seul un mentor connecte
+    peut declencher un scan -- une route de calcul ne s'ouvre pas au public.
+    """
+    attendue = (os.environ.get(VARIABLE_CLE_SCAN) or "").strip()
+    if attendue and cle and secrets.compare_digest(cle, attendue):
+        return "planificateur"
+    if identifiants is not None:
+        return mentor_connecte(mentors, identifiants).mentor_id
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Jeton mentor ou cle de scan requis",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+@app.get(
+    "/alertes",
+    response_model=ListeAlertesOut,
+    tags=["alertes"],
+    summary="Alertes automatiques des cohortes du mentor",
+)
+def lister_alertes(
+    repo: Repo,
+    alertes: Alertes,
+    suivi: Suivi,
+    mentor: Connecte,
+    ouvertes_seulement: Annotated[
+        bool,
+        Query(
+            description=(
+                "Par defaut, seules les alertes a traiter. False pour "
+                "l'historique complet, alertes deja traitees comprises."
+            )
+        ),
+    ] = True,
+) -> ListeAlertesOut:
+    """Liste a traiter du mentor, rafraichie a l'ouverture.
+
+    Un mentor ne voit que les alertes de ses cohortes : le filtrage est le meme
+    que sur la liste des apprenants, et il porte ici sur la cohorte figee dans
+    l'alerte au moment du signalement.
+    """
+    _detecter(repo, alertes, suivi)
+    trouvees = alertes.lister(
+        cohortes=mentor.cohortes, ouvertes_seulement=ouvertes_seulement
+    )
+    ouvertes = [a for a in trouvees if a.en_cours]
+
+    return ListeAlertesOut(
+        total=len(trouvees),
+        ouvertes=len(ouvertes),
+        rouges=sum(1 for a in ouvertes if a.score is Score.ROUGE),
+        alertes=[_vers_alerte_out(a) for a in trouvees],
+    )
+
+
+@app.post(
+    "/alertes/scan",
+    response_model=RapportScanOut,
+    tags=["alertes"],
+    summary="Declencher une passe de detection",
+)
+def declencher_scan(
+    repo: Repo,
+    alertes: Alertes,
+    suivi: Suivi,
+    mentors: Mentors,
+    auteur: Annotated[str, Depends(autorisation_scan)],
+) -> RapportScanOut:
+    """Rejoue la detection sur tout le monde et retourne ce qui a change.
+
+    C'est la route a appeler une fois par jour depuis un planificateur. A la
+    difference des lectures, elle laisse remonter une erreur : un scan qui
+    echoue silencieusement donnerait un cron vert alors que plus rien n'est
+    detecte.
+
+    C'est aussi la seule route qui previent les mentors par mail. Le faire a
+    chaque consultation enverrait un message a chaque ouverture du tableau de
+    bord ; ici, une passe par jour donne un mail par jour, au plus.
+    """
+    rapport = moteur_alertes.scanner(repo, alertes, suivi)
+    envois = notifications.notifier(rapport, mentors)
+    return RapportScanOut(
+        date_scan=rapport.date_scan,
+        apprenants_examines=rapport.apprenants_examines,
+        premier_passage=rapport.premier_passage,
+        nouvelles=len(rapport.ouvertes),
+        aggravees=len(rapport.aggravees),
+        cloturees=len(rapport.cloturees),
+        alertes=[
+            _vers_alerte_out(a) for a in rapport.ouvertes + rapport.aggravees
+        ],
+        notifications=NotificationsOut(
+            envoyes=envois.envoyes,
+            echecs=envois.echecs,
+            raison=envois.raison,
+            a_envoyer=[
+                MessageOut(
+                    destinataire=m.destinataire,
+                    mentor_id=m.mentor_id,
+                    sujet=m.sujet,
+                    texte=m.texte,
+                )
+                for m in envois.a_envoyer
+            ],
+        ),
+    )
+
+
+@app.post(
+    "/alertes/{alerte_id}/traiter",
+    response_model=AlerteOut,
+    tags=["alertes"],
+    summary="Marquer une alerte comme traitee",
+)
+def traiter_alerte(
+    repo: Repo,
+    alertes: Alertes,
+    mentor: Connecte,
+    alerte_id: Annotated[str, Path(examples=["3f1c9a2b7d40"])],
+) -> AlerteOut:
+    """Sortie manuelle de la liste a traiter.
+
+    Enregistrer une intervention ferme deja l'alerte : cette route sert aux cas
+    ou il n'y a rien a enregistrer -- un signalement que le mentor juge sans
+    objet, ou un apprenant deja suivi hors de l'outil.
+    """
+    alerte = alertes.obtenir(alerte_id)
+    if alerte is None:
+        raise HTTPException(status_code=404, detail=f"Alerte {alerte_id} introuvable")
+    _verifier_acces_cohorte(mentor, alerte.cohorte)
+    if not alerte.en_cours:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Alerte {alerte_id} deja cloturee",
+        )
+
+    cloturee = alertes.cloturer(
+        alerte.apprenant_id, MotifCloture.INTERVENTION, par=mentor.mentor_id
+    )
+    return _vers_alerte_out(cloturee or alerte)

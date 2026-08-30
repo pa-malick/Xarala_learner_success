@@ -1,5 +1,5 @@
-mentor_id,nom,cohortes,mot_de_passe_hash
-papa.malick,Papa Malick Thioub,Dev Web - Dakar 2025|Dev Web - En ligne 2025,$2b$12$.nby8BXtoKQhMESPfoMcGesBONeK4pZGeMslyzfjOLjQS9oGoqX6.
-awa.ndiaye,Awa Ndiaye,Data Analyse - Dakar 2025,$2b$12$T28Adk9N5p3RY6Na9s0o/OQ5am4wYZiFelY7NiwJKhoWMa0EPGV76
-cheikh.sarr,Cheikh Sarr,Dev Mobile - Thies 2025,$2b$12$AZsYGSGdez3UPWqP4w2RaOMy7.SZxT85jxgpl5Gqa2PqB6EpEwZr.
-bineta.camara,Bineta Camara,Data Analyse - Dakar 2025|Dev Mobile - Thies 2025|Dev Web - Dakar 2025|Dev Web - En ligne 2025,$2b$12$5zc69IrEQgLvoXV28mc6F.kV89jxHAr24sPxe7uNtu7d4Ds3eIKXe
+mentor_id,nom,email,cohortes,mot_de_passe_hash
+papa.malick,Papa Malick Thioub,papa.malick@xarala.example,Dev Web - Dakar 2025|Dev Web - En ligne 2025,$2b$12$.nby8BXtoKQhMESPfoMcGesBONeK4pZGeMslyzfjOLjQS9oGoqX6.
+awa.ndiaye,Awa Ndiaye,awa.ndiaye@xarala.example,Data Analyse - Dakar 2025,$2b$12$T28Adk9N5p3RY6Na9s0o/OQ5am4wYZiFelY7NiwJKhoWMa0EPGV76
+cheikh.sarr,Cheikh Sarr,cheikh.sarr@xarala.example,Dev Mobile - Thies 2025,$2b$12$AZsYGSGdez3UPWqP4w2RaOMy7.SZxT85jxgpl5Gqa2PqB6EpEwZr.
+bineta.camara,Bineta Camara,bineta.camara@xarala.example,Data Analyse - Dakar 2025|Dev Mobile - Thies 2025|Dev Web - Dakar 2025|Dev Web - En ligne 2025,$2b$12$5zc69IrEQgLvoXV28mc6F.kV89jxHAr24sPxe7uNtu7d4Ds3eIKXe

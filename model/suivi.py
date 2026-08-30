@@ -1,15 +1,13 @@
 """Suivi mentor : interventions et situations temporaires.
 
-Ce sont les seules donnees *ecrites* par l'application (le reste est lu depuis
-des CSV). Elles sont persistees en JSON, sans base de donnees, conformement au
-cadrage MVP : un fichier par collection, ecrit de facon atomique.
+Elles sont persistees en JSON, sans base de donnees, conformement au cadrage
+MVP : un fichier par collection, ecrit de facon atomique (voir
+`model/fichiers_json.py`, partage avec les alertes).
 """
 
 from __future__ import annotations
 
-import json
 import os
-import threading
 import uuid
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
@@ -17,13 +15,15 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
+from model import fichiers_json
+
 RACINE_PROJET = Path(__file__).resolve().parent.parent
 CHEMIN_INTERVENTIONS_DEFAUT = RACINE_PROJET / "data" / "interventions.json"
 CHEMIN_SITUATIONS_DEFAUT = RACINE_PROJET / "data" / "situations.json"
 
-# Un seul verrou pour les deux fichiers : les ecritures sont rares et courtes,
-# et cela evite tout entrelacement lecture/ecriture entre requetes.
-_verrou = threading.Lock()
+# Verrou partage avec les autres collections JSON : les ecritures sont rares et
+# courtes, et cela evite tout entrelacement lecture/ecriture entre requetes.
+_verrou = fichiers_json.VERROU
 
 
 class TypeAction(str, Enum):
@@ -110,12 +110,7 @@ def _normaliser(valeur: datetime) -> datetime:
     return valeur.astimezone(timezone.utc)
 
 
-def _serialiser(valeur: Any) -> Any:
-    if isinstance(valeur, datetime):
-        return valeur.isoformat()
-    if isinstance(valeur, Enum):
-        return valeur.value
-    return valeur
+_serialiser = fichiers_json.serialiser
 
 
 def _parser_datetime(valeur: str | None) -> datetime | None:
@@ -143,27 +138,8 @@ class SuiviRepository:
 
     # --- persistance ---------------------------------------------------------
 
-    @staticmethod
-    def _lire(chemin: Path) -> list[dict[str, Any]]:
-        """Retourne le contenu du fichier, ou une liste vide s'il n'existe pas."""
-        if not chemin.exists():
-            return []
-        contenu = chemin.read_text(encoding="utf-8").strip()
-        return json.loads(contenu) if contenu else []
-
-    @staticmethod
-    def _ecrire(chemin: Path, elements: list[dict[str, Any]]) -> None:
-        """Ecriture atomique : on passe par un fichier temporaire puis on remplace.
-
-        Sans cela, une interruption en cours d'ecriture laisserait un JSON
-        tronque, donc un fichier de suivi illisible.
-        """
-        chemin.parent.mkdir(parents=True, exist_ok=True)
-        temporaire = chemin.with_suffix(chemin.suffix + ".tmp")
-        temporaire.write_text(
-            json.dumps(elements, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
-        temporaire.replace(chemin)
+    _lire = staticmethod(fichiers_json.lire)
+    _ecrire = staticmethod(fichiers_json.ecrire)
 
     # --- interventions -------------------------------------------------------
 

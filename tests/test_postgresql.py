@@ -30,6 +30,7 @@ from model.mentors import (
     MentorIntrouvable,
     SaisieInvalide,
 )
+from model.alertes import AucuneAlerteOuverte, MotifCloture, scanner
 from model.scoring import Score
 from model.suivi import (
     AucuneSituationOuverte,
@@ -165,6 +166,13 @@ def suivi(donnees):
     from db.repositories import SuiviRepositoryPG
 
     return SuiviRepositoryPG()
+
+
+@pytest.fixture
+def alertes(donnees):
+    from db.repositories import AlerteRepositoryPG
+
+    return AlerteRepositoryPG()
 
 
 # --- Import ------------------------------------------------------------------
@@ -594,3 +602,133 @@ def test_rouvrir_apres_cloture_est_permis(suivi):
 def test_cloturer_sans_situation_ouverte(suivi):
     with pytest.raises(AucuneSituationOuverte):
         suivi.cloturer_situation("APP001")
+
+
+# --- Alertes automatiques ----------------------------------------------------
+
+
+def amorcer(repo, alertes):
+    """Premier passage : la detection prend son repere, tout le monde au vert.
+
+    Sans ce repere, rien ne peut etre signale -- c'est la regle du moteur, et
+    elle vaut en base comme sur les fichiers.
+    """
+    alertes.enregistrer_scores(
+        {a["apprenant_id"]: Score.VERT for a in repo.lister()}
+    )
+
+
+def test_le_premier_passage_en_base_ne_signale_rien(repo, alertes, suivi):
+    rapport = scanner(repo, alertes, suivi)
+
+    assert rapport.premier_passage is True
+    assert rapport.ouvertes == []
+    assert alertes.scores_observes()["APP002"] is Score.ROUGE
+
+
+def test_le_scan_en_base_signale_les_apprenants_a_risque(repo, alertes, suivi):
+    """Meme moteur que sur les fichiers : seul le stockage change."""
+    amorcer(repo, alertes)
+
+    rapport = scanner(repo, alertes, suivi)
+
+    assert rapport.apprenants_examines == 3
+    signales = {a.apprenant_id: a.score for a in rapport.ouvertes}
+    assert signales == {"APP002": Score.ROUGE, "APP003": Score.ORANGE}
+
+
+def test_un_second_scan_en_base_ne_duplique_rien(repo, alertes, suivi):
+    amorcer(repo, alertes)
+    scanner(repo, alertes, suivi)
+    rapport = scanner(repo, alertes, suivi)
+
+    assert rapport.ouvertes == []
+    assert len(alertes.lister()) == 2
+
+
+def test_une_seule_alerte_ouverte_par_apprenant_en_base(repo, alertes):
+    """La regle est tenue par l'index partiel, pas seulement par le moteur."""
+    from psycopg.errors import UniqueViolation
+
+
+    alertes.ouvrir({"apprenant_id": "APP002", "score": "rouge", "raisons": []})
+    with pytest.raises(UniqueViolation):
+        alertes.ouvrir({"apprenant_id": "APP002", "score": "rouge", "raisons": []})
+
+
+def test_l_alerte_porte_le_nom_et_la_cohorte_de_l_apprenant(repo, alertes, suivi):
+    amorcer(repo, alertes)
+    scanner(repo, alertes, suivi)
+
+    rouge = alertes.ouverte("APP002")
+    assert rouge.nom == "Rouge Absences"
+    assert rouge.cohorte == "Cohorte A"
+    assert {r["code"] for r in rouge.raisons} == {"absences_elevees"}
+
+
+def test_les_alertes_sont_filtrees_par_cohorte(repo, alertes, suivi):
+    amorcer(repo, alertes)
+    scanner(repo, alertes, suivi)
+
+    assert [a.apprenant_id for a in alertes.lister(cohortes=["Cohorte B"])] == ["APP003"]
+    assert alertes.lister(cohortes=[]) == []
+
+
+def test_les_alertes_en_base_sortent_du_plus_grave_au_moins_grave(
+    repo, alertes, suivi
+):
+    amorcer(repo, alertes)
+    scanner(repo, alertes, suivi)
+
+    assert [a.score for a in alertes.lister()] == [Score.ROUGE, Score.ORANGE]
+
+
+def test_cloturer_enregistre_le_mentor_et_le_motif(repo, alertes, suivi):
+    amorcer(repo, alertes)
+    scanner(repo, alertes, suivi)
+
+    cloturee = alertes.cloturer("APP002", MotifCloture.INTERVENTION, par="papa.malick")
+    assert cloturee.en_cours is False
+    assert cloturee.traitee_par == "papa.malick"
+    assert cloturee.motif_cloture is MotifCloture.INTERVENTION
+    assert alertes.ouverte("APP002") is None
+
+
+def test_cloturer_sans_alerte_ouverte_retourne_none(alertes):
+    assert alertes.cloturer("APP001", MotifCloture.RETOUR_AU_VERT) is None
+
+
+def test_l_aggravation_remonte_l_alerte_en_base(repo, alertes, suivi):
+    amorcer(repo, alertes)
+    scanner(repo, alertes, suivi)
+
+    aggravee = alertes.aggraver(
+        "APP003", {"apprenant_id": "APP003", "score": "rouge", "raisons": []}
+    )
+    assert aggravee.score is Score.ROUGE
+    assert aggravee.score_precedent is Score.ORANGE
+    assert aggravee.mise_a_jour_le is not None
+    assert len(alertes.lister()) == 2, "aggravee, pas dupliquee"
+
+
+def test_aggraver_sans_alerte_ouverte_leve(alertes):
+    with pytest.raises(AucuneAlerteOuverte):
+        alertes.aggraver(
+            "APP001", {"apprenant_id": "APP001", "score": "rouge", "raisons": []}
+        )
+
+
+def test_les_scores_observes_survivent_au_scan(repo, alertes, suivi):
+    amorcer(repo, alertes)
+    scanner(repo, alertes, suivi)
+
+    assert alertes.scores_observes() == {
+        "APP001": Score.VERT,
+        "APP002": Score.ROUGE,
+        "APP003": Score.ORANGE,
+    }
+
+
+def test_une_alerte_inconnue_ou_mal_formee_retourne_none(alertes):
+    assert alertes.obtenir("999999") is None
+    assert alertes.obtenir("pas-un-entier") is None

@@ -27,6 +27,11 @@ COLONNES_ATTENDUES = ["mentor_id", "nom", "cohortes"]
 # n'en a pas encore refuse simplement toute connexion, sans casser la lecture.
 COLONNE_MOT_DE_PASSE = "mot_de_passe_hash"
 
+# L'adresse est facultative elle aussi : elle ne sert qu'aux notifications par
+# mail. Un mentor sans adresse travaille normalement, il n'est simplement pas
+# prevenu hors de l'application.
+COLONNE_EMAIL = "email"
+
 # Un mentor suit souvent plusieurs cohortes : elles tiennent dans une seule
 # colonne, separees par une barre verticale (absente des noms de cohorte).
 SEPARATEUR_COHORTES = "|"
@@ -96,8 +101,12 @@ class Mentor:
     nom: str
     cohortes: list[str]
 
+    # Destinataire des notifications. None quand le referentiel n'en porte
+    # pas : la detection saute alors ce mentor plutot que d'echouer.
+    email: str | None = None
+
     # Jamais expose par l'API : les schemas de sortie ne reprennent que les
-    # trois champs ci-dessus.
+    # trois premiers champs.
     mot_de_passe_hash: str = ""
 
 
@@ -133,9 +142,10 @@ def charger_mentors(chemin: Path | str | None = None) -> pd.DataFrame:
     # fantome nommee "nan".
     df["cohortes"] = df["cohortes"].fillna("").astype(str)
 
-    if COLONNE_MOT_DE_PASSE not in df.columns:
-        df[COLONNE_MOT_DE_PASSE] = ""
-    df[COLONNE_MOT_DE_PASSE] = df[COLONNE_MOT_DE_PASSE].fillna("").astype(str)
+    for colonne in (COLONNE_MOT_DE_PASSE, COLONNE_EMAIL):
+        if colonne not in df.columns:
+            df[colonne] = ""
+        df[colonne] = df[colonne].fillna("").astype(str)
 
     _cache[cle] = df
     return df
@@ -173,6 +183,7 @@ class MentorRepository:
             mentor_id=str(ligne["mentor_id"]),
             nom=str(ligne["nom"]),
             cohortes=self._decouper(ligne["cohortes"]),
+            email=str(ligne.get(COLONNE_EMAIL, "") or "").strip() or None,
             mot_de_passe_hash=str(ligne.get(COLONNE_MOT_DE_PASSE, "") or ""),
         )
 
@@ -190,6 +201,7 @@ class MentorRepository:
         nom: str,
         mot_de_passe: str,
         cohortes: list[str] | None = None,
+        email: str | None = None,
     ) -> Mentor:
         """Ajoute un mentor au referentiel. Leve si l'identifiant est pris."""
         mentor_id = mentor_id.strip().casefold()
@@ -204,6 +216,7 @@ class MentorRepository:
                 "mentor_id": mentor_id,
                 "nom": nom,
                 "cohortes": SEPARATEUR_COHORTES.join(cohortes or []),
+                COLONNE_EMAIL: (email or "").strip(),
                 COLONNE_MOT_DE_PASSE: hacher(mot_de_passe),
             }
             df = self._df().copy()

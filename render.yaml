@@ -43,6 +43,41 @@ services:
       # que n importe qui peut lire dans le depot.
       - key: LEARNER_SUCCESS_SECRET
         generateValue: true
+      # Cle du planificateur pour POST /alertes/scan. Generee par Render :
+      # la lire une fois dans le tableau de bord, la coller dans le cron
+      # externe (le plan gratuit n'a pas de cron interne), en-tete X-Cle-Scan.
+      # Sans elle, seul un mentor connecte peut declencher un scan -- et la
+      # detection ne tourne alors qu'a l'ouverture du tableau de bord.
+      - key: LEARNER_SUCCESS_CLE_SCAN
+        generateValue: true
+      # Notification des mentors apres le scan quotidien. Deux canaux
+      # possibles, SMTP d'abord : sans aucun des deux, rien n'est envoye et
+      # le scan le dit dans sa reponse. La detection continue de tourner --
+      # elle ne depend d'aucun service tiers.
+      #
+      # Canal SMTP (Gmail : mot de passe d'application, pas celui du compte).
+      # `sync: false` : ces valeurs se saisissent dans le tableau de bord, et
+      # n'apparaissent jamais dans le depot.
+      - key: LEARNER_SUCCESS_SMTP_HOTE
+        sync: false
+      - key: LEARNER_SUCCESS_SMTP_UTILISATEUR
+        sync: false
+      - key: LEARNER_SUCCESS_SMTP_MOT_DE_PASSE
+        sync: false
+      # Canal Resend, utilise si SMTP n'est pas configure. Cle a creer sur
+      # resend.com -- Render ne peut pas la generer, c'est un secret tiers.
+      - key: LEARNER_SUCCESS_RESEND_CLE
+        sync: false
+      # Expediteur des notifications. Le domaine doit etre verifie chez
+      # Resend ; sans domaine a soi, onboarding@resend.dev n'ecrit qu'au
+      # proprietaire du compte.
+      - key: LEARNER_SUCCESS_EXPEDITEUR
+        sync: false
+      # Adresse du front, pour le lien contenu dans le mail. Saisie a la
+      # main plutot que deduite du service : Render ne donne que le nom
+      # d'hote, sans le schema, et le lien doit etre cliquable tel quel.
+      - key: LEARNER_SUCCESS_URL_APP
+        sync: false
       # Fournie par la base declaree plus bas. La retirer fait basculer l'API
       # en lecture CSV, sans autre changement.
       - key: DATABASE_URL
