@@ -1,10 +1,10 @@
 import { Link } from 'react-router-dom'
 import RiskBadge from './RiskBadge'
 
-export default function LearnerHeader({ learner }) {
+export default function LearnerHeader({ learner, backTo = '/learner-success', backState }) {
   return (
     <header className="learner-header" aria-labelledby="detail-title">
-      <Link className="back-link learner-header__back" to="/learner-success">← Retour au suivi des apprenants</Link>
+      <Link className="back-link learner-header__back" to={backTo} state={backState}>← Retour au suivi des apprenants</Link>
       <div className="learner-header__content">
         <div>
           <p className="eyebrow">Fiche apprenant</p>

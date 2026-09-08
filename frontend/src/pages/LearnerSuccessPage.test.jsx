@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import LearnerSuccessPage from './LearnerSuccessPage'
 import { AuthProvider } from '../auth/AuthProvider'
@@ -18,7 +18,14 @@ const dashboard = {
 }
 
 // Voir LearnerDetailPage.test.jsx : l'en-tete a besoin du fournisseur de session.
-function renderPage() { return render(<ToastProvider><AuthProvider><MemoryRouter><LearnerSuccessPage /></MemoryRouter></AuthProvider></ToastProvider>) }
+function LocationDisplay() {
+  const location = useLocation()
+  return <output data-testid="location">{`${location.pathname}${location.search}`}</output>
+}
+
+function renderPage(entry = '/learner-success') {
+  return render(<ToastProvider><AuthProvider><MemoryRouter initialEntries={[entry]}><LearnerSuccessPage /><LocationDisplay /></MemoryRouter></AuthProvider></ToastProvider>)
+}
 
 afterEach(() => {
   cleanup()
@@ -97,6 +104,57 @@ describe('LearnerSuccessPage', () => {
     expect([...document.querySelectorAll('.learner-card h3')].map(({ textContent }) => textContent)).toEqual(['Orange B', 'Orange A'])
     expect(getLearners).toHaveBeenCalledTimes(1)
     expect(getLearnersByCohort).not.toHaveBeenCalled()
+  })
+
+  it('lit les filtres valides dans l’URL et charge directement la cohorte autorisée', async () => {
+    getCohorts.mockResolvedValue(['Dev Web - Dakar 2025'])
+    getLearnersByCohort.mockResolvedValue(dashboard)
+    renderPage('/learner-success?cohorte=Dev%20Web%20-%20Dakar%202025&risque=rouge&tri=absences')
+
+    await screen.findByText('Moussa Ndiaye')
+    expect(screen.getByLabelText('Cohorte')).toHaveValue('Dev Web - Dakar 2025')
+    expect(screen.getByLabelText('Risque')).toHaveValue('rouge')
+    expect(screen.getByLabelText('Trier par')).toHaveValue('absences')
+    expect(getLearnersByCohort).toHaveBeenCalledWith('Dev Web - Dakar 2025')
+    expect(getLearners).not.toHaveBeenCalled()
+  })
+
+  it('synchronise les changements de filtres avec l’URL sans recharger pour risque ou tri', async () => {
+    getLearners.mockResolvedValue(dashboard)
+    getCohorts.mockResolvedValue(['Dev Web - Dakar 2025'])
+    getLearnersByCohort.mockResolvedValue(dashboard)
+    renderPage()
+    await screen.findByText('Moussa Ndiaye')
+
+    fireEvent.change(screen.getByLabelText('Risque'), { target: { value: 'orange' } })
+    expect(screen.getByTestId('location')).toHaveTextContent('?risque=orange')
+    fireEvent.change(screen.getByLabelText('Trier par'), { target: { value: 'progress' } })
+    expect(screen.getByTestId('location')).toHaveTextContent('?risque=orange&tri=progression')
+    fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: 'Dev Web - Dakar 2025' } })
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('?risque=orange&tri=progression&cohorte=Dev+Web+-+Dakar+2025'))
+    expect(getLearnersByCohort).toHaveBeenCalledWith('Dev Web - Dakar 2025')
+  })
+
+  it('retire les paramètres invalides et revient aux valeurs sûres', async () => {
+    getLearners.mockResolvedValue(dashboard)
+    getCohorts.mockResolvedValue(['Dev Web - Dakar 2025'])
+    renderPage('/learner-success?cohorte=Inconnue&risque=vert&tri=autre')
+
+    await screen.findByText('Moussa Ndiaye')
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/learner-success'))
+    expect(screen.getByLabelText('Cohorte')).toHaveValue('')
+    expect(screen.getByLabelText('Risque')).toHaveValue('all')
+    expect(screen.getByLabelText('Trier par')).toHaveValue('priority')
+  })
+
+  it('restaure le scroll transmis par la fiche après le rendu de la liste', async () => {
+    getLearners.mockResolvedValue(dashboard)
+    getCohorts.mockResolvedValue([])
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    renderPage({ pathname: '/learner-success', state: { scrollY: 480 } })
+
+    await screen.findByText('Moussa Ndiaye')
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 480, behavior: 'auto' }))
   })
 
   it('affiche un état vide lorsque le risque sélectionné ne correspond à aucun apprenant', async () => {

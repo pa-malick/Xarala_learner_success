@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import RiskBadge from './RiskBadge'
 
-export default function LearnerCard({ learner }) {
+export default function LearnerCard({ learner, detailState }) {
   return (
     <article className="learner-card" role="row">
       <div className="learner-card__identity" role="cell">
@@ -15,7 +15,7 @@ export default function LearnerCard({ learner }) {
       </dl>
       <div className="learner-card__progress" role="cell"><span>Progression</span><strong>{learner.progress} %</strong></div>
       <div className="learner-card__action" role="cell">
-        <Link className="learner-card__link" aria-label={`Ouvrir la fiche de ${learner.name}`} to={`/learner-success/learners/${learner.id}`}>Voir la fiche<span className="sr-only"> de {learner.name}</span></Link>
+        <Link className="learner-card__link" aria-label={`Ouvrir la fiche de ${learner.name}`} to={`/learner-success/learners/${learner.id}`} state={{ ...detailState, scrollY: window.scrollY }}>Voir la fiche<span className="sr-only"> de {learner.name}</span></Link>
       </div>
     </article>
   )

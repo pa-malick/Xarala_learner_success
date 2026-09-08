@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import LearnerFilters from '../components/learner-success/LearnerFilters'
 import EmptyState from '../components/learner-success/EmptyState'
 import DashboardHeader from '../components/learner-success/DashboardHeader'
@@ -9,14 +10,28 @@ import { getCohorts, getLearners, getLearnersByCohort } from '../services/learne
 import { filterLearnersByRisk, sortLearners } from '../utils/learnerPriority'
 
 export default function LearnerSuccessPage() {
+  const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [dashboard, setDashboard] = useState(null)
   const [error, setError] = useState(null)
   const [cohorts, setCohorts] = useState([])
   const [cohortsError, setCohortsError] = useState(false)
-  const [selectedCohort, setSelectedCohort] = useState('')
-  const [selectedRisk, setSelectedRisk] = useState('all')
-  const [selectedSort, setSelectedSort] = useState('priority')
+  const [cohortsLoaded, setCohortsLoaded] = useState(false)
   const requestId = useRef(0)
+  const loadedCohort = useRef()
+  const restoredScroll = useRef(false)
+
+  const requestedCohort = searchParams.get('cohorte') ?? ''
+  const selectedCohort = cohortsLoaded && cohorts.includes(requestedCohort) ? requestedCohort : ''
+  const selectedRisk = { tous: 'all', rouge: 'rouge', orange: 'orange' }[searchParams.get('risque')] ?? 'all'
+  const selectedSort = { priorite: 'priority', inactivite: 'inactivity', absences: 'absences', progression: 'progress' }[searchParams.get('tri')] ?? 'priority'
+
+  const updateSearchParam = (name, value, defaultValue) => {
+    const nextParams = new URLSearchParams(searchParams)
+    if (value === defaultValue) nextParams.delete(name)
+    else nextParams.set(name, value)
+    setSearchParams(nextParams)
+  }
 
   const loadLearners = async (cohort = selectedCohort) => {
     const currentRequestId = ++requestId.current
@@ -32,17 +47,44 @@ export default function LearnerSuccessPage() {
 
   const loadCohorts = async () => {
     setCohortsError(false)
-    try { setCohorts(await getCohorts()) } catch { setCohortsError(true) }
+    try { setCohorts(await getCohorts()) } catch { setCohortsError(true) } finally { setCohortsLoaded(true) }
   }
 
   useEffect(() => {
-    loadLearners('')
     loadCohorts()
   }, [])
 
+  useEffect(() => {
+    // Une cohorte dans l'URL doit d'abord etre comparee aux cohortes attribuees.
+    // Sans cohorte demandee, la liste generale peut charger sans attendre cette requete.
+    if (requestedCohort && !cohortsLoaded) return
+    if (loadedCohort.current === selectedCohort) return
+    loadedCohort.current = selectedCohort
+    loadLearners(selectedCohort)
+  }, [cohortsLoaded, requestedCohort, selectedCohort])
+
+  useEffect(() => {
+    const invalidCohort = cohortsLoaded && requestedCohort && !cohorts.includes(requestedCohort)
+    const invalidRisk = searchParams.has('risque') && !['tous', 'rouge', 'orange'].includes(searchParams.get('risque'))
+    const invalidSort = searchParams.has('tri') && !['priorite', 'inactivite', 'absences', 'progression'].includes(searchParams.get('tri'))
+    if (!invalidCohort && !invalidRisk && !invalidSort) return
+    const nextParams = new URLSearchParams(searchParams)
+    if (invalidCohort) nextParams.delete('cohorte')
+    if (invalidRisk) nextParams.delete('risque')
+    if (invalidSort) nextParams.delete('tri')
+    setSearchParams(nextParams, { replace: true })
+  }, [cohorts, cohortsLoaded, requestedCohort, searchParams, setSearchParams])
+
+  useEffect(() => {
+    const scrollY = location.state?.scrollY
+    if (!dashboard || !Number.isFinite(scrollY) || restoredScroll.current) return
+    restoredScroll.current = true
+    const frame = requestAnimationFrame(() => window.scrollTo({ top: scrollY, behavior: 'auto' }))
+    return () => cancelAnimationFrame(frame)
+  }, [dashboard, location.state])
+
   const handleCohortChange = (cohort) => {
-    setSelectedCohort(cohort)
-    loadLearners(cohort)
+    updateSearchParam('cohorte', cohort, '')
   }
 
   const priorityLearners = dashboard
@@ -52,7 +94,7 @@ export default function LearnerSuccessPage() {
   return (
     <>
       <DashboardHeader />
-      <LearnerFilters cohorts={cohorts} cohort={selectedCohort} risk={selectedRisk} sort={selectedSort} onCohortChange={handleCohortChange} onRiskChange={setSelectedRisk} onSortChange={setSelectedSort} />
+      <LearnerFilters cohorts={cohorts} cohort={selectedCohort} risk={selectedRisk} sort={selectedSort} onCohortChange={handleCohortChange} onRiskChange={(risk) => updateSearchParam('risque', { all: 'tous', rouge: 'rouge', orange: 'orange' }[risk], 'tous')} onSortChange={(sort) => updateSearchParam('tri', { priority: 'priorite', inactivity: 'inactivite', absences: 'absences', progress: 'progression' }[sort], 'priorite')} />
       {cohortsError && <p className="cohort-selector__error" role="alert">Impossible de charger les cohortes. La liste générale reste disponible. <button type="button" onClick={loadCohorts}>Réessayer</button></p>}
       {!dashboard && !error && <DashboardLoading />}
       {error && (error.status === 403
@@ -62,7 +104,7 @@ export default function LearnerSuccessPage() {
           <DashboardStats summary={dashboard.summary} />
           <section className="priority-list" aria-labelledby="priority-list-title">
             <div className="section-heading"><div><h2 id="priority-list-title">Apprenants nécessitant votre attention</h2><p>{priorityLearners.length} apprenant{priorityLearners.length > 1 ? 's' : ''} à prioriser sur {dashboard.summary.total} suivis.</p></div>{dashboard.dateReference && <span className="reference-date">Données au {dashboard.dateReference}</span>}</div>
-            {priorityLearners.length === 0 ? <EmptyState title="Aucun apprenant à prioriser" description={dashboard.learners.some((learner) => learner.riskLevel === 'rouge' || learner.riskLevel === 'orange') ? 'Aucun apprenant ne correspond aux filtres sélectionnés.' : 'Aucun apprenant ne nécessite une attention particulière pour le moment.'} /> : <LearnerList learners={priorityLearners} />}
+            {priorityLearners.length === 0 ? <EmptyState title="Aucun apprenant à prioriser" description={dashboard.learners.some((learner) => learner.riskLevel === 'rouge' || learner.riskLevel === 'orange') ? 'Aucun apprenant ne correspond aux filtres sélectionnés.' : 'Aucun apprenant ne nécessite une attention particulière pour le moment.'} /> : <LearnerList learners={priorityLearners} detailState={{ from: { pathname: '/learner-success', search: location.search }, scrollY: window.scrollY }} />}
           </section>
       </>}
     </>
