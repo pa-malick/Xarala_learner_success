@@ -51,6 +51,9 @@
 
   /* Layout */
   --content-max-width: 75rem;
+  --sidebar-width: 16rem;
+  --sidebar-width-compact: 4.5rem;
+  --topbar-height: 4.5rem;
   --breakpoint-tablet: 48rem;
   --breakpoint-desktop: 75rem;
 }
