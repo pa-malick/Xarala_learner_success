@@ -143,6 +143,24 @@ describe('écran de connexion', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('La connexion a échoué.')
   })
 
+  it('désactive le formulaire pendant la soumission pour éviter un double envoi', async () => {
+    let resolveLogin
+    login.mockImplementation(() => new Promise((resolve) => { resolveLogin = resolve }))
+
+    renderApp()
+    await screen.findByRole('heading', { name: 'Connexion' })
+    fireEvent.change(screen.getByLabelText('Identifiant mentor'), { target: { value: 'papa.malick' } })
+    fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: 'xarala2026' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
+
+    expect(screen.getByRole('button', { name: 'Connexion…' })).toBeDisabled()
+    expect(screen.getByLabelText('Identifiant mentor')).toBeDisabled()
+    expect(screen.getByLabelText('Mot de passe')).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Connexion…' }))
+    expect(login).toHaveBeenCalledTimes(1)
+    resolveLogin(MENTOR)
+  })
+
   it('le mot de passe n’est jamais affiché en clair', async () => {
     renderApp()
     await screen.findByRole('heading', { name: 'Connexion' })

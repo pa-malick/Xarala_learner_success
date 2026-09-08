@@ -84,7 +84,8 @@ describe('LearnerDetailPage', () => {
     // donc pas. Le message dit la vraie raison plutot qu'une panne imaginaire.
     getLearnerById.mockRejectedValue({ status: 403 })
     renderPage()
-    expect(await screen.findByText('Apprenant hors de vos cohortes')).toBeInTheDocument()
+    expect(await screen.findByText('Accès refusé')).toBeInTheDocument()
+    expect(screen.getByText('Vous n’avez pas accès à cet apprenant avec votre compte actuel.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Retour à Learner Success' })).toHaveAttribute('href', '/learner-success')
   })
