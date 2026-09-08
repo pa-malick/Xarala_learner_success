@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import EmptyState from '../components/learner-success/EmptyState'
 import AccessDeniedState from '../components/learner-success/AccessDeniedState'
@@ -16,18 +16,25 @@ export default function LearnerDetailPage() {
   const [learner, setLearner] = useState(null)
   const [error, setError] = useState(null)
   const [interventionsVersion, setInterventionsVersion] = useState(0)
+  const requestId = useRef(0)
 
   const loadLearner = async () => {
+    const currentRequestId = ++requestId.current
     setLearner(null)
     setError(null)
-    try { setLearner(await getLearnerById(learnerId)) } catch (requestError) { setError(requestError) }
+    try {
+      const nextLearner = await getLearnerById(learnerId)
+      if (currentRequestId === requestId.current) setLearner(nextLearner)
+    } catch (requestError) {
+      if (currentRequestId === requestId.current) setError(requestError)
+    }
   }
 
   useEffect(() => { loadLearner() }, [learnerId])
 
   return (
     <>
-        {!learner && !error && <EmptyState title="Chargement de la fiche" description="Récupération des informations de l’apprenant…" />}
+        {!learner && !error && <section className="detail-loading" aria-busy="true" aria-label="Chargement de la fiche"><h1 className="sr-only">Chargement de la fiche</h1><span className="detail-loading__header" /><div className="detail-loading__sections"><span className="detail-loading__section" /><span className="detail-loading__section" /></div></section>}
         {error?.status === 404 && <EmptyState title="Apprenant introuvable" description="Cette fiche n’existe pas ou n’est plus accessible." action={<Link className="retry-button" to="/learner-success">Retour à Learner Success</Link>} />}
         {/* Un refus d'acces n'est pas une panne : reessayer echouera toujours.
             On le dit, et on ramene le mentor vers ce qu'il a le droit de voir. */}
