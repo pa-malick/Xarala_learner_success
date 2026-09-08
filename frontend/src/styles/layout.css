@@ -1,6 +1,6 @@
 .app-layout { background: var(--color-bg); display: flex; min-height: 100vh; }
 .app-layout__content { min-width: 0; flex: 1; }
-.app-sidebar { background: var(--color-surface); border-right: 1px solid var(--color-border); display: flex; flex: 0 0 var(--sidebar-width); flex-direction: column; height: 100vh; padding: var(--space-xl) var(--space-lg); }
+.app-sidebar { background: var(--color-surface); border-right: 1px solid var(--color-border); display: flex; flex: 0 0 var(--sidebar-width); flex-direction: column; height: 100dvh; padding: var(--space-xl) var(--space-lg); position: sticky; top: 0; }
 .app-sidebar__header { align-items: center; display: flex; justify-content: space-between; min-height: 2.5rem; }
 .brand-logo { align-items: center; color: var(--color-text); display: inline-flex; gap: var(--space-sm); font-size: var(--font-size-lg); font-weight: 800; letter-spacing: -0.04em; line-height: 1; text-decoration: none; }
 .brand-logo__mark { fill: var(--color-primary); height: 1.5rem; width: 1.5rem; }
