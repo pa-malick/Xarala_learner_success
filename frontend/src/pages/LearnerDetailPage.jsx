@@ -8,8 +8,6 @@ import InterventionForm from '../components/learner-success/InterventionForm'
 import InterventionHistory from '../components/learner-success/InterventionHistory'
 import ReengagementSection from '../components/learner-success/ReengagementSection'
 import TemporarySituation from '../components/learner-success/TemporarySituation'
-import Header from '../components/layout/Header'
-import PageContainer from '../components/layout/PageContainer'
 import { getLearnerById } from '../services/learnerSuccessApi'
 
 export default function LearnerDetailPage() {
@@ -28,8 +26,6 @@ export default function LearnerDetailPage() {
 
   return (
     <>
-      <Header />
-      <PageContainer>
         <Link className="back-link" to="/learner-success">← Retour au suivi des apprenants</Link>
         {!learner && !error && <EmptyState title="Chargement de la fiche" description="Récupération des informations de l’apprenant…" />}
         {error?.status === 404 && <EmptyState title="Apprenant introuvable" description="Cette fiche n’existe pas ou n’est plus accessible." action={<Link className="retry-button" to="/learner-success">Retour à Learner Success</Link>} />}
@@ -49,7 +45,6 @@ export default function LearnerDetailPage() {
           <InterventionHistory learnerId={learner.id} refreshToken={interventionsVersion} />
           <ReengagementSection learnerId={learner.id} refreshKey={interventionsVersion} />
         </>}
-      </PageContainer>
     </>
   )
 }

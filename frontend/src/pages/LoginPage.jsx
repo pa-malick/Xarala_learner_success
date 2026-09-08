@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import Header from '../components/layout/Header'
 import PageContainer from '../components/layout/PageContainer'
+import BrandLogo from '../components/layout/BrandLogo'
 import { useAuth } from '../auth/AuthProvider'
 
 function errorMessage(error) {
@@ -44,7 +44,7 @@ export default function LoginPage() {
 
   return (
     <>
-      <Header />
+      <header className="auth-header"><BrandLogo /></header>
       <PageContainer>
         <section className="login" aria-labelledby="login-title">
           <p className="eyebrow">Espace mentor</p>

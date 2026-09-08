@@ -6,6 +6,7 @@ import { AuthProvider } from './auth/AuthProvider'
 import './styles/tokens.css'
 import './styles/globals.css'
 import './styles/components.css'
+import './styles/layout.css'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

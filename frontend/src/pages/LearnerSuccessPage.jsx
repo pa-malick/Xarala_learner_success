@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import LearnerFilters from '../components/learner-success/LearnerFilters'
 import EmptyState from '../components/learner-success/EmptyState'
 import LearnerCard from '../components/learner-success/LearnerCard'
-import Header from '../components/layout/Header'
-import PageContainer from '../components/layout/PageContainer'
 import { getCohorts, getLearners, getLearnersByCohort } from '../services/learnerSuccessApi'
 import { filterLearnersByRisk, sortLearners } from '../utils/learnerPriority'
 
@@ -52,8 +50,6 @@ export default function LearnerSuccessPage() {
 
   return (
     <>
-      <Header />
-      <PageContainer>
         <section className="page-intro" aria-labelledby="page-title">
           <p className="eyebrow">Espace mentor</p>
           <h1 id="page-title">Learner Success</h1>
@@ -76,7 +72,6 @@ export default function LearnerSuccessPage() {
             {priorityLearners.length === 0 ? <EmptyState title="Aucun apprenant à prioriser" description={dashboard.learners.some((learner) => learner.riskLevel === 'rouge' || learner.riskLevel === 'orange') ? 'Aucun apprenant ne correspond aux filtres sélectionnés.' : 'Aucun apprenant ne nécessite une attention particulière pour le moment.'} /> : <div className="learner-list">{priorityLearners.map((learner) => <LearnerCard key={learner.id} learner={learner} />)}</div>}
           </section>
         </>}
-      </PageContainer>
     </>
   )
 }
