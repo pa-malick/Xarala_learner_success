@@ -108,7 +108,7 @@ export default function LearnerSuccessPage() {
       <LearnerFilters cohorts={cohorts} cohort={selectedCohort} risk={selectedRisk} sort={selectedSort} onCohortChange={handleCohortChange} onRiskChange={(risk) => updateSearchParam('risque', { all: 'tous', rouge: 'rouge', orange: 'orange' }[risk], 'tous')} onSortChange={(sort) => updateSearchParam('tri', { priority: 'priorite', inactivity: 'inactivite', absences: 'absences', progress: 'progression' }[sort], 'priorite')} />
       {cohortsError && <p className="cohort-selector__error" role="alert">Impossible de charger les cohortes. La liste générale reste disponible. <button type="button" onClick={loadCohorts}>Réessayer</button></p>}
       {!dashboard && !error && <DashboardLoading />}
-      {error && (error.status === 403
+      {error && error.status !== 401 && (error.status === 403
           ? <EmptyState title="Cohorte non autorisée" description="Cette cohorte ne vous est pas attribuée. Revenez à toutes les cohortes pour retrouver votre suivi." action={<button className="retry-button" type="button" onClick={() => handleCohortChange('')}>Revenir à toutes les cohortes</button>} />
           : <EmptyState role="alert" title="Impossible de charger le suivi" description={selectedCohort ? "Cette cohorte n’est plus disponible ou son suivi ne peut pas être chargé. Vous pouvez revenir à toutes les cohortes." : "Vérifiez que le service est disponible, puis réessayez."} action={<button className="retry-button" type="button" onClick={() => loadLearners(selectedCohort)}>Réessayer</button>} />)}
       {dashboard && <>

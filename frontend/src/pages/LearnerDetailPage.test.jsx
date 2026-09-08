@@ -126,11 +126,21 @@ describe('LearnerDetailPage', () => {
     getLearnerById.mockResolvedValue(learner)
     getRecentActivity.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(activity)
     renderPage()
-    expect(await screen.findByText('Impossible de charger l’activité récente.')).toBeInTheDocument()
+    expect(await screen.findByText('Impossible de charger ces données pour le moment.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Moussa Ndiaye' })).toBeInTheDocument()
     screen.getByRole('button', { name: 'Réessayer' }).click()
     expect(await screen.findByText('+2.5 pts')).toBeInTheDocument()
     expect(getRecentActivity).toHaveBeenCalledTimes(2)
+  })
+
+  it('garde la fiche visible et n’offre pas de réessai lorsqu’une sous-section répond 403', async () => {
+    getLearnerById.mockResolvedValue(learner)
+    getRecentActivity.mockRejectedValue({ status: 403 })
+    renderPage()
+    expect(await screen.findByText('Vous n’avez pas accès à ces données.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Moussa Ndiaye' })).toBeInTheDocument()
+    const activitySection = screen.getByRole('heading', { name: 'Évolution récente' }).closest('section')
+    expect(within(activitySection).queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
   })
 
   it('enregistre une intervention, réinitialise le formulaire et rafraîchit l’historique', async () => {
@@ -144,7 +154,7 @@ describe('LearnerDetailPage', () => {
     fireEvent.change(screen.getByLabelText(/Cause identifiée/), { target: { value: 'technique' } })
     fireEvent.change(within(screen.getByRole('heading', { name: 'Enregistrer une intervention' }).closest('section')).getByLabelText(/Note/), { target: { value: 'Injoignable' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer l’intervention' }))
-    expect(await screen.findByText('Intervention enregistrée avec succès.')).toBeInTheDocument()
+    expect(await screen.findByText('Intervention enregistrée.')).toBeInTheDocument()
     // L'auteur ne fait plus partie de l'appel : le serveur le lit dans le jeton.
     expect(createIntervention).toHaveBeenCalledWith('APP1', { type_action: 'appel', cause: 'technique', note: 'Injoignable' })
     expect(screen.getByLabelText('Type d’intervention')).toHaveValue('')
@@ -208,7 +218,7 @@ describe('LearnerDetailPage', () => {
     getLearnerById.mockResolvedValue(learner)
     getRecentActivity.mockResolvedValue(activity)
     createTemporarySituation.mockResolvedValue(situation)
-    getTemporarySituation.mockResolvedValueOnce({ situation_en_cours: null, historique: [] }).mockResolvedValueOnce({ situation_en_cours: situation, historique: [] })
+    getTemporarySituation.mockResolvedValue({ situation_en_cours: null, historique: [] })
     renderPage()
     await screen.findByRole('heading', { name: 'Signaler une situation temporaire' })
     fireEvent.change(screen.getByLabelText('Motif'), { target: { value: 'Panne de machine' } })
@@ -219,14 +229,15 @@ describe('LearnerDetailPage', () => {
     expect(screen.getByText('PC en réparation')).toBeInTheDocument()
     expect(screen.getByText('Risque élevé')).toBeInTheDocument()
     expect(screen.getByText('Information mentor')).toBeInTheDocument()
+    expect(getTemporarySituation).toHaveBeenCalledTimes(1)
   })
 
   it('clôture la situation temporaire sans masquer le risque', async () => {
     const situation = { situation_id: 'SIT1', motif: 'Déplacement temporaire', date_enregistrement: '2026-08-15T02:53:48Z', en_cours: true }
     getLearnerById.mockResolvedValue(learner)
     getRecentActivity.mockResolvedValue(activity)
-    getTemporarySituation.mockResolvedValueOnce({ situation_en_cours: situation, historique: [] }).mockResolvedValueOnce({ situation_en_cours: null, historique: [] })
-    closeTemporarySituation.mockResolvedValue(null)
+    getTemporarySituation.mockResolvedValue({ situation_en_cours: situation, historique: [] })
+    closeTemporarySituation.mockResolvedValue({ ...situation, date_cloture: '2026-08-16T02:53:48Z', en_cours: false })
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderPage()
     await screen.findByRole('button', { name: 'Clôturer la situation' })
@@ -234,6 +245,7 @@ describe('LearnerDetailPage', () => {
     expect(await screen.findByRole('heading', { name: 'Signaler une situation temporaire' })).toBeInTheDocument()
     expect(closeTemporarySituation).toHaveBeenCalledWith('APP1')
     expect(screen.getByText('Risque élevé')).toBeInTheDocument()
+    expect(getTemporarySituation).toHaveBeenCalledTimes(1)
   })
 
   it('affiche le détail backend lors d’un conflit de création', async () => {
@@ -247,11 +259,11 @@ describe('LearnerDetailPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Une situation temporaire est déjà ouverte.')
   })
 
-  it('gère un 404 à la clôture en actualisant la section', async () => {
+  it('gère un 404 à la clôture localement, sans relecture supplémentaire', async () => {
     const situation = { situation_id: 'SIT1', motif: 'Déplacement temporaire', date_enregistrement: '2026-08-15T02:53:48Z', en_cours: true }
     getLearnerById.mockResolvedValue(learner)
     getRecentActivity.mockResolvedValue(activity)
-    getTemporarySituation.mockResolvedValueOnce({ situation_en_cours: situation, historique: [] }).mockResolvedValueOnce({ situation_en_cours: null, historique: [] })
+    getTemporarySituation.mockResolvedValue({ situation_en_cours: situation, historique: [] })
     closeTemporarySituation.mockRejectedValue({ status: 404 })
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     renderPage()
@@ -259,6 +271,7 @@ describe('LearnerDetailPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clôturer la situation' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Aucune situation temporaire active à clôturer.')
     expect(await screen.findByRole('heading', { name: 'Signaler une situation temporaire' })).toBeInTheDocument()
+    expect(getTemporarySituation).toHaveBeenCalledTimes(1)
   })
 
   it('empêche une double soumission de situation temporaire', async () => {

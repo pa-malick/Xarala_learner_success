@@ -72,25 +72,26 @@ function ReengagementComparison({ resumeAvant, resumeApres, signals }) {
 
 export default function ReengagementSection({ learnerId, refreshKey = 0 }) {
   const [reengagement, setReengagement] = useState(null)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState(null)
   const requestId = useRef(0)
 
   const loadReengagement = async () => {
     const currentRequestId = ++requestId.current
     setReengagement(null)
-    setError(false)
+    setError(null)
     try {
       const nextReengagement = await getReengagement(learnerId)
       if (currentRequestId === requestId.current) setReengagement(nextReengagement)
-    } catch {
-      if (currentRequestId === requestId.current) setError(true)
+    } catch (requestError) {
+      if (currentRequestId === requestId.current) setError(requestError)
     }
   }
 
   useEffect(() => { loadReengagement() }, [learnerId, refreshKey])
 
   if (!reengagement && !error) return <section className="reengagement-section" aria-labelledby="reengagement-title"><h2 id="reengagement-title">Après l’intervention</h2><p className="reengagement-status">Chargement du suivi post-intervention…</p></section>
-  if (error) return <section className="reengagement-section" aria-labelledby="reengagement-title"><h2 id="reengagement-title">Après l’intervention</h2><p className="reengagement-status" role="alert">Impossible de charger le suivi post-intervention.</p><button className="retry-button" type="button" onClick={loadReengagement}>Réessayer</button></section>
+  if (error?.status === 401) return null
+  if (error) return <section className="reengagement-section" aria-labelledby="reengagement-title"><h2 id="reengagement-title">Après l’intervention</h2><p className="reengagement-status" role="alert">{error.status === 403 ? 'Vous n’avez pas accès à ces données.' : error.status === 404 ? 'Ce suivi post-intervention n’est plus disponible.' : 'Impossible de charger ces données pour le moment.'}</p>{error.status !== 403 && error.status !== 404 && <button className="retry-button" type="button" onClick={loadReengagement}>Réessayer</button>}</section>
 
   const state = STATE_CONTENT[reengagement.etat] ?? { title: reengagement.libelle, description: '', tone: 'neutral' }
   const signals = reengagement.signaux ?? []

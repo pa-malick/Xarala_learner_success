@@ -43,7 +43,7 @@ export default function LearnerDetailPage() {
         {/* Un refus d'acces n'est pas une panne : reessayer echouera toujours.
             On le dit, et on ramene le mentor vers ce qu'il a le droit de voir. */}
         {error?.status === 403 && <AccessDeniedState backTo={backTo} backState={backState} />}
-        {error && error.status !== 404 && error.status !== 403 && <EmptyState title="Impossible de charger la fiche" description="Vérifiez que le service est disponible, puis réessayez." action={<button className="retry-button" type="button" onClick={loadLearner}>Réessayer</button>} />}
+        {error && error.status !== 401 && error.status !== 404 && error.status !== 403 && <EmptyState title="Impossible de charger la fiche" description="Impossible de charger ces données pour le moment." action={<button className="retry-button" type="button" onClick={loadLearner}>Réessayer</button>} />}
         {learner && <main className="learner-detail">
           <LearnerHeader learner={learner} backTo={backTo} backState={backState} />
           <TemporarySituation learnerId={learner.id} />
