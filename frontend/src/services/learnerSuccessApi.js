@@ -71,6 +71,16 @@ export async function getCohorts() {
   return payload.cohortes ?? []
 }
 
+// Une alerte ouverte est un signalement, distinct du risque actuel. Les
+// compteurs sont fournis par le backend et ne doivent pas être recalculés ici.
+export function toAlertsSummary(payload) {
+  return { total: payload.total ?? 0, open: payload.ouvertes ?? 0, critical: payload.rouges ?? 0 }
+}
+
+export async function getAlerts() {
+  return toAlertsSummary(await request('/alertes'))
+}
+
 export async function getLearnersByCohort(cohort) {
   return toLearnerSuccessDashboard(
     await request(`/cohortes/${encodeURIComponent(cohort)}/apprenants`),

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { closeTemporarySituation, createIntervention, getCurrentMentor, login, logout, createTemporarySituation, getCohorts, getInterventions, getLearnerById, getLearners, getLearnersByCohort, getRecentActivity, getReengagement, getTemporarySituation, toLearnerSuccessDashboard } from './learnerSuccessApi'
+import { closeTemporarySituation, createIntervention, getAlerts, getCurrentMentor, login, logout, createTemporarySituation, getCohorts, getInterventions, getLearnerById, getLearners, getLearnersByCohort, getRecentActivity, getReengagement, getTemporarySituation, toAlertsSummary, toLearnerSuccessDashboard } from './learnerSuccessApi'
 import { clearSession, readMentor, readToken, saveSession } from './session'
 
 const apiPayload = {
@@ -46,6 +46,22 @@ describe('getLearners', () => {
     await expect(getLearners()).resolves.toEqual(expect.objectContaining({ learners: expect.arrayContaining([expect.objectContaining({ id: 'APP1' })]) }))
     expect(fetchMock).toHaveBeenCalledWith('/api/apprenants', ENTETES)
     fetchMock.mockRestore()
+  })
+})
+
+describe('getAlerts', () => {
+  it('appelle uniquement GET /alertes et conserve les agrégats fournis par le backend', async () => {
+    const payload = { total: 8, ouvertes: 5, rouges: 2, alertes: [{ alerte_id: 'ALT1', nom: 'Awa', score: 'rouge' }] }
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true, json: async () => payload })
+    await expect(getAlerts()).resolves.toEqual({ total: 8, open: 5, critical: 2 })
+    expect(fetchMock).toHaveBeenCalledWith('/api/alertes', ENTETES)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0][0]).not.toContain('/alertes/scan')
+    fetchMock.mockRestore()
+  })
+
+  it('garde les compteurs backend à zéro si la liste détaillée est absente', () => {
+    expect(toAlertsSummary({ total: 0, ouvertes: 0, rouges: 0 })).toEqual({ total: 0, open: 0, critical: 0 })
   })
 })
 
