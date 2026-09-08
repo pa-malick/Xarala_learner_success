@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import EmptyState from '../components/learner-success/EmptyState'
-import RiskBadge from '../components/learner-success/RiskBadge'
+import LearnerHeader from '../components/learner-success/LearnerHeader'
 import RiskReasons from '../components/learner-success/RiskReasons'
 import RecentActivity from '../components/learner-success/RecentActivity'
 import InterventionForm from '../components/learner-success/InterventionForm'
@@ -26,25 +26,23 @@ export default function LearnerDetailPage() {
 
   return (
     <>
-        <Link className="back-link" to="/learner-success">← Retour au suivi des apprenants</Link>
         {!learner && !error && <EmptyState title="Chargement de la fiche" description="Récupération des informations de l’apprenant…" />}
         {error?.status === 404 && <EmptyState title="Apprenant introuvable" description="Cette fiche n’existe pas ou n’est plus accessible." action={<Link className="retry-button" to="/learner-success">Retour à Learner Success</Link>} />}
         {/* Un refus d'acces n'est pas une panne : reessayer echouera toujours.
             On le dit, et on ramene le mentor vers ce qu'il a le droit de voir. */}
         {error?.status === 403 && <EmptyState title="Apprenant hors de vos cohortes" description="Cet apprenant n’appartient à aucune des cohortes qui vous sont attribuées." action={<Link className="retry-button" to="/learner-success">Retour à Learner Success</Link>} />}
         {error && error.status !== 404 && error.status !== 403 && <EmptyState title="Impossible de charger la fiche" description="Vérifiez que le service est disponible, puis réessayez." action={<button className="retry-button" type="button" onClick={loadLearner}>Réessayer</button>} />}
-        {learner && <>
-          <section className="page-intro detail-intro" aria-labelledby="detail-title">
-            <p className="eyebrow">Fiche apprenant</p>
-            <div className="detail-intro__heading"><div><h1 id="detail-title">{learner.name}</h1><p>{learner.cohort}</p></div><RiskBadge level={learner.riskLevel} /></div>
-          </section>
+        {learner && <main className="learner-detail">
+          <LearnerHeader learner={learner} />
           <TemporarySituation learnerId={learner.id} />
-          <RiskReasons reasons={learner.reasons} />
-          <RecentActivity learnerId={learner.id} />
-          <InterventionForm learnerId={learner.id} onCreated={() => setInterventionsVersion((version) => version + 1)} />
+          <div className="learner-detail__grid">
+            <RiskReasons reasons={learner.reasons} />
+            <RecentActivity learnerId={learner.id} />
+            <InterventionForm learnerId={learner.id} onCreated={() => setInterventionsVersion((version) => version + 1)} />
+            <ReengagementSection learnerId={learner.id} refreshKey={interventionsVersion} />
+          </div>
           <InterventionHistory learnerId={learner.id} refreshToken={interventionsVersion} />
-          <ReengagementSection learnerId={learner.id} refreshKey={interventionsVersion} />
-        </>}
+        </main>}
     </>
   )
 }

@@ -54,6 +54,7 @@ describe('LearnerDetailPage', () => {
     expect(await screen.findByRole('heading', { name: 'Moussa Ndiaye' })).toBeInTheDocument()
     expect(getLearnerById).toHaveBeenCalledWith('APP1')
     expect(screen.getByText('Dev Web')).toBeInTheDocument()
+    expect(screen.getByText('APP1')).toBeInTheDocument()
     expect(screen.getByText('Risque élevé')).toBeInTheDocument()
     expect(screen.getByText('Pourquoi cet apprenant est signalé ?')).toBeInTheDocument()
     expect(screen.getByText(learner.reasons[0].libelle)).toBeInTheDocument()

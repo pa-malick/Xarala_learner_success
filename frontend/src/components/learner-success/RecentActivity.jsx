@@ -21,14 +21,14 @@ export default function RecentActivity({ learnerId }) {
 
   useEffect(() => { loadActivity() }, [learnerId])
 
-  if (!activity && !error) return <section className="recent-activity" aria-labelledby="recent-activity-title"><h2 id="recent-activity-title">Évolution récente</h2><p className="activity-status">Chargement de l’activité récente…</p></section>
+  if (!activity && !error) return <section className="recent-activity" aria-labelledby="recent-activity-title"><h2 id="recent-activity-title">Évolution récente</h2><div className="section-skeleton" aria-label="Chargement de l’activité récente"><span /><span /><span /></div></section>
   if (error) return <section className="recent-activity" aria-labelledby="recent-activity-title"><h2 id="recent-activity-title">Évolution récente</h2><p className="activity-status">Impossible de charger l’activité récente.</p><button className="retry-button" type="button" onClick={loadActivity}>Réessayer</button></section>
   if (!activity.historique_disponible) return <section className="recent-activity" aria-labelledby="recent-activity-title"><h2 id="recent-activity-title">Évolution récente</h2><p className="activity-status">Données historiques insuffisantes pour afficher une évolution récente.</p></section>
 
   const { resume } = activity
   return (
     <section className="recent-activity" aria-labelledby="recent-activity-title">
-      <div className="recent-activity__heading"><div><h2 id="recent-activity-title">Évolution récente</h2><p>Période observée : {formatDate(activity.periode_debut)} → {formatDate(activity.periode_fin)}</p></div></div>
+      <div className="recent-activity__heading"><div><p className="eyebrow">Activité observée</p><h2 id="recent-activity-title">Évolution récente</h2><p>Période observée : {formatDate(activity.periode_debut)} → {formatDate(activity.periode_fin)}</p></div></div>
       <div className="activity-groups">
         <section className="activity-group" aria-labelledby="attendance-title"><h3 id="attendance-title">Présence</h3><dl><ActivityMetric label="Taux de présence" value={`${resume.taux_presence} %`} /><ActivityMetric label="Jours présents" value={resume.jours_presents} /><ActivityMetric label="Jours absents" value={resume.jours_absents} /></dl></section>
         <section className="activity-group" aria-labelledby="connections-title"><h3 id="connections-title">Connexions</h3><dl><ActivityMetric label="Total des connexions" value={resume.total_connexions} /><ActivityMetric label="Moyenne par jour" value={resume.moyenne_connexions_par_jour} /><ActivityMetric label="Jours avec connexion" value={resume.jours_avec_connexion} /></dl></section>

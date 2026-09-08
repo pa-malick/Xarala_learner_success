@@ -23,11 +23,11 @@ export default function InterventionHistory({ learnerId, refreshToken }) {
 
   return (
     <section className="intervention-history" aria-labelledby="intervention-history-title">
-      <h2 id="intervention-history-title">Historique des interventions</h2>
+      <div className="section-card__heading"><div><p className="eyebrow">Suivi réalisé</p><h2 id="intervention-history-title">Historique des interventions</h2></div>{interventions?.length > 0 && <span className="section-count">{interventions.length}</span>}</div>
       {interventions === null && !error && <p className="activity-status">Chargement de l’historique…</p>}
       {error && <><p className="activity-status">Impossible de charger l’historique des interventions.</p><button className="retry-button" type="button" onClick={loadInterventions}>Réessayer</button></>}
       {interventions?.length === 0 && <div className="intervention-history__empty" role="status"><p>Aucune intervention enregistrée pour cet apprenant.</p><span>Les prochaines actions du mentor apparaîtront ici.</span></div>}
-      {interventions?.length > 0 && <ul className="intervention-list">{interventions.map((intervention) => <li key={intervention.intervention_id} className="intervention-item"><div><h3>{formatAction(intervention.type_action)}</h3><p>{formatDate(intervention.date)} · {intervention.auteur}</p>{intervention.cause != null && <p className="intervention-item__cause">Cause : {formatInterventionCause(intervention.cause)}</p>}{intervention.note != null && <p className="intervention-item__note">Note : {intervention.note}</p>}</div></li>)}</ul>}
+      {interventions?.length > 0 && <ul className="intervention-list">{interventions.map((intervention) => <li key={intervention.intervention_id} className="intervention-item"><div className="intervention-item__dot" aria-hidden="true" /><div><h3>{formatAction(intervention.type_action)}</h3><p className="intervention-item__meta">{formatDate(intervention.date)} <span aria-hidden="true">·</span> {intervention.auteur}</p>{intervention.cause != null && <p className="intervention-item__cause">Cause : {formatInterventionCause(intervention.cause)}</p>}{intervention.note != null && <p className="intervention-item__note">Note : {intervention.note}</p>}</div></li>)}</ul>}
     </section>
   )
 }
