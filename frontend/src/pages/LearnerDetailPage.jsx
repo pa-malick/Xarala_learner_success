@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import EmptyState from '../components/learner-success/EmptyState'
+import AccessDeniedState from '../components/learner-success/AccessDeniedState'
 import LearnerHeader from '../components/learner-success/LearnerHeader'
 import RiskReasons from '../components/learner-success/RiskReasons'
 import RecentActivity from '../components/learner-success/RecentActivity'
@@ -30,7 +31,7 @@ export default function LearnerDetailPage() {
         {error?.status === 404 && <EmptyState title="Apprenant introuvable" description="Cette fiche n’existe pas ou n’est plus accessible." action={<Link className="retry-button" to="/learner-success">Retour à Learner Success</Link>} />}
         {/* Un refus d'acces n'est pas une panne : reessayer echouera toujours.
             On le dit, et on ramene le mentor vers ce qu'il a le droit de voir. */}
-        {error?.status === 403 && <EmptyState title="Apprenant hors de vos cohortes" description="Cet apprenant n’appartient à aucune des cohortes qui vous sont attribuées." action={<Link className="retry-button" to="/learner-success">Retour à Learner Success</Link>} />}
+        {error?.status === 403 && <AccessDeniedState />}
         {error && error.status !== 404 && error.status !== 403 && <EmptyState title="Impossible de charger la fiche" description="Vérifiez que le service est disponible, puis réessayez." action={<button className="retry-button" type="button" onClick={loadLearner}>Réessayer</button>} />}
         {learner && <main className="learner-detail">
           <LearnerHeader learner={learner} />
