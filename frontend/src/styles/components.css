@@ -170,6 +170,15 @@
 .reengagement-signal__trend { font-size: var(--font-size-sm); font-weight: 700; margin: var(--space-lg) 0 0; }
 .reengagement-signal__trend--up { color: var(--color-success); }
 .reengagement-signal__trend--steady { color: var(--color-text-muted); }
+.reengagement-comparison { border-top: 1px solid var(--color-border); margin-top: var(--space-xl); padding-top: var(--space-xl); }
+.reengagement-comparison h3 { font-size: var(--font-size-md); margin-bottom: var(--space-md); }
+.reengagement-comparison__head, .reengagement-comparison__metric { display: grid; gap: var(--space-md); grid-template-columns: minmax(7rem, 1fr) minmax(0, 0.9fr) minmax(0, 0.9fr); }
+.reengagement-comparison__head { color: var(--color-text-muted); font-size: var(--font-size-xs); font-weight: 700; padding: 0 var(--space-md) var(--space-sm); }
+.reengagement-comparison__metrics { display: grid; gap: var(--space-sm); margin: 0; }
+.reengagement-comparison__metric { align-items: start; background: var(--color-surface-subtle); border-radius: var(--radius-md); padding: var(--space-md); }
+.reengagement-comparison__metric dt { color: var(--color-text-muted); font-size: var(--font-size-sm); font-weight: 700; }
+.reengagement-comparison__metric dd { color: var(--color-text); font-size: var(--font-size-sm); font-weight: 700; margin: 0; min-width: 0; }
+.reengagement-comparison__trend { color: var(--color-success); display: block; font-size: var(--font-size-xs); margin-top: var(--space-xs); }
 
 .auth-page { align-items: center; background: var(--color-bg); display: flex; justify-content: center; min-height: 100vh; padding: var(--space-xl); }
 .login { display: grid; gap: var(--space-xl); margin: 0 auto; max-width: 29rem; padding: var(--space-2xl); width: 100%; }
@@ -193,6 +202,9 @@
   .auth-page { align-items: flex-start; padding: var(--space-lg); padding-top: max(12vh, var(--space-2xl)); }
   .access-denied-state { gap: var(--space-md); }
   .summary, .activity-groups, .reengagement-observation, .reengagement-signals, .dashboard-controls__fields, .dashboard-loading__stats, .detail-loading__sections { grid-template-columns: 1fr; }
+  .reengagement-comparison__head { display: none; }
+  .reengagement-comparison__metric { grid-template-columns: 1fr; gap: var(--space-sm); }
+  .reengagement-comparison__metric dd::before { color: var(--color-text-muted); content: attr(data-label); display: block; font-size: var(--font-size-xs); font-weight: 400; margin-bottom: var(--space-xs); }
   .section-heading, .detail-intro__heading, .reengagement-section__heading { align-items: flex-start; flex-direction: column; }
   .reference-date { white-space: normal; }
   .cohort-selector { max-width: none; width: 100%; }
