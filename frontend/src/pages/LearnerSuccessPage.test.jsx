@@ -119,6 +119,9 @@ describe('LearnerSuccessPage', () => {
     expect(await screen.findByText('Fatou Diop')).toBeInTheDocument()
     expect(screen.queryByText('Moussa Ndiaye')).not.toBeInTheDocument()
     expect(screen.getAllByText('2', { selector: '.summary-card strong' })).toHaveLength(2)
+    expect(document.querySelector('.summary-card--red')).toHaveTextContent('Risque élevé2')
+    expect(document.querySelector('.summary-card--orange')).toHaveTextContent('Risque modéré0')
+    expect(document.querySelector('.summary-card--neutral')).toHaveTextContent('Total suivi2')
     expect(getLearnersByCohort).toHaveBeenCalledWith('Dev Web - Dakar 2025')
   })
 
