@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import EmptyState from '../components/learner-success/EmptyState'
 import AccessDeniedState from '../components/learner-success/AccessDeniedState'
 import LearnerHeader from '../components/learner-success/LearnerHeader'
@@ -13,10 +13,14 @@ import { getLearnerById } from '../services/learnerSuccessApi'
 
 export default function LearnerDetailPage() {
   const { learnerId } = useParams()
+  const location = useLocation()
   const [learner, setLearner] = useState(null)
   const [error, setError] = useState(null)
   const [interventionsVersion, setInterventionsVersion] = useState(0)
   const requestId = useRef(0)
+  const returnContext = location.state?.from?.pathname === '/learner-success' ? location.state : null
+  const backTo = returnContext ? `${returnContext.from.pathname}${returnContext.from.search ?? ''}` : '/learner-success'
+  const backState = returnContext ? { scrollY: returnContext.scrollY } : undefined
 
   const loadLearner = async () => {
     const currentRequestId = ++requestId.current
@@ -35,13 +39,13 @@ export default function LearnerDetailPage() {
   return (
     <>
         {!learner && !error && <section className="detail-loading" aria-busy="true" aria-label="Chargement de la fiche"><h1 className="sr-only">Chargement de la fiche</h1><span className="detail-loading__header" /><div className="detail-loading__sections"><span className="detail-loading__section" /><span className="detail-loading__section" /></div></section>}
-        {error?.status === 404 && <EmptyState title="Apprenant introuvable" description="Cette fiche n’existe pas ou n’est plus accessible." action={<Link className="retry-button" to="/learner-success">Retour à Learner Success</Link>} />}
+        {error?.status === 404 && <EmptyState title="Apprenant introuvable" description="Cette fiche n’existe pas ou n’est plus accessible." action={<Link className="retry-button" to={backTo} state={backState}>Retour à Learner Success</Link>} />}
         {/* Un refus d'acces n'est pas une panne : reessayer echouera toujours.
             On le dit, et on ramene le mentor vers ce qu'il a le droit de voir. */}
-        {error?.status === 403 && <AccessDeniedState />}
+        {error?.status === 403 && <AccessDeniedState backTo={backTo} backState={backState} />}
         {error && error.status !== 404 && error.status !== 403 && <EmptyState title="Impossible de charger la fiche" description="Vérifiez que le service est disponible, puis réessayez." action={<button className="retry-button" type="button" onClick={loadLearner}>Réessayer</button>} />}
         {learner && <main className="learner-detail">
-          <LearnerHeader learner={learner} />
+          <LearnerHeader learner={learner} backTo={backTo} backState={backState} />
           <TemporarySituation learnerId={learner.id} />
           <div className="learner-detail__grid">
             <RiskReasons reasons={learner.reasons} />

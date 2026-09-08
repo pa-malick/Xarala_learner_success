@@ -32,8 +32,8 @@ const reengagement = { etat: 'aucune_intervention', signaux: [] }
 // L'en-tete lit la session : sans le fournisseur, la page ne peut pas rendre.
 // Aucun jeton n'est stocke ici, donc AuthProvider demarre anonyme et
 // n'appelle pas le serveur.
-function renderPage() {
-  return render(<ToastProvider><AuthProvider><MemoryRouter initialEntries={['/learner-success/learners/APP1']}><Routes><Route path="/learner-success/learners/:learnerId" element={<LearnerDetailPage />} /></Routes></MemoryRouter></AuthProvider></ToastProvider>)
+function renderPage(entry = '/learner-success/learners/APP1') {
+  return render(<ToastProvider><AuthProvider><MemoryRouter initialEntries={[entry]}><Routes><Route path="/learner-success/learners/:learnerId" element={<LearnerDetailPage />} /></Routes></MemoryRouter></AuthProvider></ToastProvider>)
 }
 
 beforeEach(() => { getInterventions.mockResolvedValue([]) })
@@ -96,6 +96,14 @@ describe('LearnerDetailPage', () => {
     renderPage()
     expect(await screen.findByText('Apprenant introuvable')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Retour à Learner Success' })).toHaveAttribute('href', '/learner-success')
+  })
+
+  it('retourne au dashboard avec son contexte lorsqu’il est ouvert depuis la liste', async () => {
+    getLearnerById.mockResolvedValue(learner)
+    getRecentActivity.mockResolvedValue(activity)
+    renderPage({ pathname: '/learner-success/learners/APP1', state: { from: { pathname: '/learner-success', search: '?risque=rouge&tri=absences' }, scrollY: 480 } })
+
+    expect(await screen.findByRole('link', { name: /retour au suivi des apprenants/i })).toHaveAttribute('href', '/learner-success?risque=rouge&tri=absences')
   })
 
   it('affiche un état explicite lorsque l’historique est indisponible', async () => {
