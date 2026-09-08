@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { createIntervention } from '../../services/learnerSuccessApi'
+import { useToast } from '../../context/ToastContext'
 import { INTERVENTION_CAUSES } from '../../utils/interventionCauses'
 
 const ACTIONS = [
@@ -15,26 +16,27 @@ function errorMessage(error) {
 }
 
 export default function InterventionForm({ learnerId, onCreated }) {
+  const { showToast } = useToast()
   const [typeAction, setTypeAction] = useState('')
   const [cause, setCause] = useState('')
   const [note, setNote] = useState('')
-  const [status, setStatus] = useState({ success: '', error: '' })
+  const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const submit = async (event) => {
     event.preventDefault()
     if (isSubmitting) return
-    setStatus({ success: '', error: '' })
+    setError('')
     setIsSubmitting(true)
     try {
       const intervention = await createIntervention(learnerId, { type_action: typeAction, cause, note })
       setTypeAction('')
       setCause('')
       setNote('')
-      setStatus({ success: 'Intervention enregistrée avec succès.', error: '' })
       onCreated(intervention)
+      showToast({ message: 'Intervention enregistrée.' })
     } catch (error) {
-      setStatus({ success: '', error: errorMessage(error) })
+      setError(errorMessage(error))
     } finally {
       setIsSubmitting(false)
     }
@@ -56,8 +58,7 @@ export default function InterventionForm({ learnerId, onCreated }) {
         </select>
         <label htmlFor="intervention-note">Note <span className="form-optional">(facultative)</span></label>
         <textarea id="intervention-note" value={note} onChange={(event) => setNote(event.target.value)} disabled={isSubmitting} rows="3" />
-        {status.success && <p className="form-feedback form-feedback--success" role="status">{status.success}</p>}
-        {status.error && <p className="form-feedback form-feedback--error" role="alert">{status.error}</p>}
+        {error && <p className="form-feedback form-feedback--error" role="alert">{error}</p>}
         <button className="intervention-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? 'Enregistrement…' : 'Enregistrer l’intervention'}</button>
       </form>
     </section>
