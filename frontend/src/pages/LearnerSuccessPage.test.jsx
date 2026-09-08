@@ -4,9 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import LearnerSuccessPage from './LearnerSuccessPage'
 import { AuthProvider } from '../auth/AuthProvider'
 import { ToastProvider } from '../context/ToastContext'
-import { getCohorts, getLearners, getLearnersByCohort } from '../services/learnerSuccessApi'
+import { getAlerts, getCohorts, getLearners, getLearnersByCohort } from '../services/learnerSuccessApi'
 
-vi.mock('../services/learnerSuccessApi', () => ({ getLearners: vi.fn(), getCohorts: vi.fn(), getLearnersByCohort: vi.fn(), getCurrentMentor: vi.fn(), login: vi.fn(), logout: vi.fn() }))
+vi.mock('../services/learnerSuccessApi', () => ({ getAlerts: vi.fn(), getLearners: vi.fn(), getCohorts: vi.fn(), getLearnersByCohort: vi.fn(), getCurrentMentor: vi.fn(), login: vi.fn(), logout: vi.fn() }))
 
 const dashboard = {
   dateReference: '2026-08-15',
@@ -36,6 +36,7 @@ describe('LearnerSuccessPage', () => {
   it('affiche le niveau de risque et les apprenants dans l’ordre fourni par le service', async () => {
     getLearners.mockResolvedValue(dashboard)
     getCohorts.mockResolvedValue([])
+    getAlerts.mockResolvedValue({ total: 8, open: 5, critical: 2 })
     renderPage()
     await screen.findByText('Moussa Ndiaye')
     expect(screen.getAllByText('Risque élevé')).not.toHaveLength(0)
@@ -44,6 +45,28 @@ describe('LearnerSuccessPage', () => {
     expect(cards[0]).toHaveTextContent('Moussa Ndiaye')
     expect(cards[1]).toHaveTextContent('Awa Fall')
     expect(screen.getByRole('link', { name: /ouvrir la fiche de moussa ndiaye/i })).toHaveAttribute('href', '/learner-success/learners/APP1')
+    expect(screen.getByRole('heading', { name: 'Alertes ouvertes' })).toBeInTheDocument()
+    expect(screen.getByText('Dont critiques')).toBeInTheDocument()
+    expect(screen.getByText('2', { selector: '.alerts-summary strong' })).toBeInTheDocument()
+    expect(getAlerts).toHaveBeenCalledTimes(1)
+    expect(getAlerts.mock.calls[0]).toEqual([])
+  })
+
+  it('affiche un état neutre lorsqu’il n’y a aucune alerte ouverte', async () => {
+    getLearners.mockResolvedValue(dashboard)
+    getCohorts.mockResolvedValue([])
+    getAlerts.mockResolvedValue({ total: 0, open: 0, critical: 0 })
+    renderPage()
+    expect(await screen.findByText('Aucune alerte ouverte actuellement.')).toBeInTheDocument()
+  })
+
+  it('laisse le dashboard utilisable si les alertes échouent', async () => {
+    getLearners.mockResolvedValue(dashboard)
+    getCohorts.mockResolvedValue([])
+    getAlerts.mockRejectedValue(new Error('offline'))
+    renderPage()
+    expect(await screen.findByText('Moussa Ndiaye')).toBeInTheDocument()
+    expect(screen.getByText('Les alertes ne sont pas disponibles pour le moment.')).toBeInTheDocument()
   })
 
   it('affiche un état vide explicite', async () => {

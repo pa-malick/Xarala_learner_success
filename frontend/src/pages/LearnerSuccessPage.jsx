@@ -5,8 +5,9 @@ import EmptyState from '../components/learner-success/EmptyState'
 import DashboardHeader from '../components/learner-success/DashboardHeader'
 import DashboardLoading from '../components/learner-success/DashboardLoading'
 import DashboardStats from '../components/learner-success/DashboardStats'
+import AlertsSummary from '../components/learner-success/AlertsSummary'
 import LearnerList from '../components/learner-success/LearnerList'
-import { getCohorts, getLearners, getLearnersByCohort } from '../services/learnerSuccessApi'
+import { getAlerts, getCohorts, getLearners, getLearnersByCohort } from '../services/learnerSuccessApi'
 import { filterLearnersByRisk, sortLearners } from '../utils/learnerPriority'
 
 export default function LearnerSuccessPage() {
@@ -17,6 +18,9 @@ export default function LearnerSuccessPage() {
   const [cohorts, setCohorts] = useState([])
   const [cohortsError, setCohortsError] = useState(false)
   const [cohortsLoaded, setCohortsLoaded] = useState(false)
+  const [alerts, setAlerts] = useState(null)
+  const [alertsLoading, setAlertsLoading] = useState(true)
+  const [alertsError, setAlertsError] = useState(false)
   const requestId = useRef(0)
   const loadedCohort = useRef()
   const restoredScroll = useRef(false)
@@ -50,8 +54,15 @@ export default function LearnerSuccessPage() {
     try { setCohorts(await getCohorts()) } catch { setCohortsError(true) } finally { setCohortsLoaded(true) }
   }
 
+  const loadAlerts = async () => {
+    setAlertsLoading(true)
+    setAlertsError(false)
+    try { setAlerts(await getAlerts()) } catch { setAlertsError(true) } finally { setAlertsLoading(false) }
+  }
+
   useEffect(() => {
     loadCohorts()
+    loadAlerts()
   }, [])
 
   useEffect(() => {
@@ -102,6 +113,7 @@ export default function LearnerSuccessPage() {
           : <EmptyState role="alert" title="Impossible de charger le suivi" description={selectedCohort ? "Cette cohorte n’est plus disponible ou son suivi ne peut pas être chargé. Vous pouvez revenir à toutes les cohortes." : "Vérifiez que le service est disponible, puis réessayez."} action={<button className="retry-button" type="button" onClick={() => loadLearners(selectedCohort)}>Réessayer</button>} />)}
       {dashboard && <>
           <DashboardStats summary={dashboard.summary} />
+          <AlertsSummary alerts={alerts} loading={alertsLoading} error={alertsError} />
           <section className="priority-list" aria-labelledby="priority-list-title">
             <div className="section-heading"><div><h2 id="priority-list-title">Apprenants nécessitant votre attention</h2><p>{priorityLearners.length} apprenant{priorityLearners.length > 1 ? 's' : ''} à prioriser sur {dashboard.summary.total} suivis.</p></div>{dashboard.dateReference && <span className="reference-date">Données au {dashboard.dateReference}</span>}</div>
             {priorityLearners.length === 0 ? <EmptyState title="Aucun apprenant à prioriser" description={dashboard.learners.some((learner) => learner.riskLevel === 'rouge' || learner.riskLevel === 'orange') ? 'Aucun apprenant ne correspond aux filtres sélectionnés.' : 'Aucun apprenant ne nécessite une attention particulière pour le moment.'} /> : <LearnerList learners={priorityLearners} detailState={{ from: { pathname: '/learner-success', search: location.search }, scrollY: window.scrollY }} />}
