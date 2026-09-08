@@ -19,7 +19,7 @@ const STATE_CONTENT = {
   },
   aucune_intervention: {
     title: 'Aucune intervention',
-    description: 'Aucun suivi post-intervention ne peut encore être calculé.',
+    description: 'Aucune intervention n’a encore été enregistrée pour cet apprenant.',
     tone: 'neutral',
   },
 }
@@ -28,28 +28,45 @@ function formatDate(date) {
   return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
 }
 
-function formatValue(signal) {
-  const value = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(signal)
-  return value
+function formatValue(value) {
+  return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(value)
 }
 
-function formatSignalValue(code, value) {
-  const formattedValue = formatValue(value)
-  return code === 'presence' || code === 'progression' ? `${formattedValue} %` : formattedValue
+const COMPARISON_METRICS = [
+  { key: 'taux_presence', signalCode: 'presence', label: 'Présence', format: (value) => `${formatValue(value)} %` },
+  { key: 'moyenne_connexions_par_jour', signalCode: 'connexions', label: 'Connexions', format: (value) => `${formatValue(value)} / jour` },
+  { key: 'progression_gagnee', signalCode: 'progression', label: 'Progression gagnée', format: (value) => `${formatValue(value)} pts` },
+]
+
+function isAvailable(value) {
+  return value !== null && value !== undefined
 }
 
-function ReengagementSignal({ signal }) {
+function ReengagementComparison({ resumeAvant, resumeApres, signals }) {
+  const signalsByCode = new Map(signals.map((signal) => [signal.code, signal]))
+  const metrics = COMPARISON_METRICS
+    .filter(({ key }) => isAvailable(resumeAvant?.[key]) || isAvailable(resumeApres?.[key]))
+    .map((metric) => ({ ...metric, avant: resumeAvant?.[metric.key], apres: resumeApres?.[metric.key], signal: signalsByCode.get(metric.signalCode) }))
+
+  if (metrics.length === 0) return null
+
   return (
-    <article className="reengagement-signal">
-      <h3>{signal.libelle}</h3>
-      <dl className="reengagement-signal__values">
-        <div><dt>Avant</dt><dd>{formatSignalValue(signal.code, signal.avant)}</dd></div>
-        <div><dt>Après</dt><dd>{formatSignalValue(signal.code, signal.apres)}</dd></div>
+    <section className="reengagement-comparison" aria-label="Comparaison de l’activité avant et après l’intervention">
+      <h3>Comparaison de l’activité</h3>
+      <div className="reengagement-comparison__head" aria-hidden="true"><span>Indicateur</span><span>Avant intervention</span><span>Après intervention</span></div>
+      <dl className="reengagement-comparison__metrics">
+        {metrics.map((metric) => (
+          <div className="reengagement-comparison__metric" key={metric.key}>
+            <dt>{metric.label}</dt>
+            <dd data-label="Avant intervention">{isAvailable(metric.avant) ? metric.format(metric.avant) : 'Non disponible'}</dd>
+            <dd data-label="Après intervention">
+              {isAvailable(metric.apres) ? metric.format(metric.apres) : 'Non disponible'}
+              {metric.signal?.en_hausse && <span className="reengagement-comparison__trend">↑ En hausse</span>}
+            </dd>
+          </div>
+        ))}
       </dl>
-      <p className={signal.en_hausse ? 'reengagement-signal__trend reengagement-signal__trend--up' : 'reengagement-signal__trend reengagement-signal__trend--steady'}>
-        {signal.en_hausse ? '↑ En hausse' : '↔ Pas de hausse'}
-      </p>
-    </article>
+    </section>
   )
 }
 
@@ -77,6 +94,7 @@ export default function ReengagementSection({ learnerId, refreshKey = 0 }) {
 
   const state = STATE_CONTENT[reengagement.etat] ?? { title: reengagement.libelle, description: '', tone: 'neutral' }
   const signals = reengagement.signaux ?? []
+  const hasObservation = reengagement.date_intervention || isAvailable(reengagement.jours_observes_avant) || isAvailable(reengagement.jours_observes_apres)
   return (
     <section className="reengagement-section" aria-labelledby="reengagement-title">
       <div className="reengagement-section__heading">
@@ -84,8 +102,12 @@ export default function ReengagementSection({ learnerId, refreshKey = 0 }) {
         <span className={`reengagement-state reengagement-state--${state.tone}`}>{state.title}</span>
       </div>
       <p className="reengagement-section__description">{state.description}</p>
-      {reengagement.date_intervention && <dl className="reengagement-observation"><div><dt>Dernière intervention</dt><dd>{formatDate(reengagement.date_intervention)}</dd></div><div><dt>Jours observés avant</dt><dd>{reengagement.jours_observes_avant}</dd></div><div><dt>Jours observés après</dt><dd>{reengagement.jours_observes_apres}</dd></div></dl>}
-      {signals.length > 0 ? <div className="reengagement-signals">{signals.map((signal) => <ReengagementSignal key={signal.code} signal={signal} />)}</div> : reengagement.etat === 'reprise_detectee' && <p className="reengagement-status">Aucun signal comparatif n’est disponible.</p>}
+      {hasObservation && <dl className="reengagement-observation">
+        {reengagement.date_intervention && <div><dt>Dernière intervention</dt><dd>{formatDate(reengagement.date_intervention)}</dd></div>}
+        {isAvailable(reengagement.jours_observes_avant) && <div><dt>Jours observés avant</dt><dd>{reengagement.jours_observes_avant}</dd></div>}
+        {isAvailable(reengagement.jours_observes_apres) && <div><dt>Jours observés après</dt><dd>{reengagement.jours_observes_apres}</dd></div>}
+      </dl>}
+      {reengagement.etat !== 'aucune_intervention' && <ReengagementComparison resumeAvant={reengagement.resume_avant} resumeApres={reengagement.resume_apres} signals={signals} />}
     </section>
   )
 }
