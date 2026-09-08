@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { closeTemporarySituation, createTemporarySituation, getTemporarySituation } from '../../services/learnerSuccessApi'
 
 function formatDate(date) {
@@ -19,10 +19,18 @@ export default function TemporarySituation({ learnerId }) {
   const [feedback, setFeedback] = useState({ success: '', error: '' })
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isClosing, setIsClosing] = useState(false)
+  const requestId = useRef(0)
 
   const load = async () => {
+    const currentRequestId = ++requestId.current
+    setData(null)
     setLoadError(null)
-    try { setData(await getTemporarySituation(learnerId)) } catch (error) { setLoadError(error) }
+    try {
+      const nextData = await getTemporarySituation(learnerId)
+      if (currentRequestId === requestId.current) setData(nextData)
+    } catch (error) {
+      if (currentRequestId === requestId.current) setLoadError(error)
+    }
   }
 
   useEffect(() => { load() }, [learnerId])

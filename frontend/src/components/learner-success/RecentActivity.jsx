@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getRecentActivity } from '../../services/learnerSuccessApi'
 
 function formatDate(date) {
@@ -12,17 +12,24 @@ function ActivityMetric({ label, value }) {
 export default function RecentActivity({ learnerId }) {
   const [activity, setActivity] = useState(null)
   const [error, setError] = useState(null)
+  const requestId = useRef(0)
 
   const loadActivity = async () => {
+    const currentRequestId = ++requestId.current
     setActivity(null)
     setError(null)
-    try { setActivity(await getRecentActivity(learnerId)) } catch (requestError) { setError(requestError) }
+    try {
+      const nextActivity = await getRecentActivity(learnerId)
+      if (currentRequestId === requestId.current) setActivity(nextActivity)
+    } catch (requestError) {
+      if (currentRequestId === requestId.current) setError(requestError)
+    }
   }
 
   useEffect(() => { loadActivity() }, [learnerId])
 
   if (!activity && !error) return <section className="recent-activity" aria-labelledby="recent-activity-title"><h2 id="recent-activity-title">Évolution récente</h2><div className="section-skeleton" aria-label="Chargement de l’activité récente"><span /><span /><span /></div></section>
-  if (error) return <section className="recent-activity" aria-labelledby="recent-activity-title"><h2 id="recent-activity-title">Évolution récente</h2><p className="activity-status">Impossible de charger l’activité récente.</p><button className="retry-button" type="button" onClick={loadActivity}>Réessayer</button></section>
+  if (error) return <section className="recent-activity" aria-labelledby="recent-activity-title"><h2 id="recent-activity-title">Évolution récente</h2><p className="activity-status" role="alert">Impossible de charger l’activité récente.</p><button className="retry-button" type="button" onClick={loadActivity}>Réessayer</button></section>
   if (!activity.historique_disponible) return <section className="recent-activity" aria-labelledby="recent-activity-title"><h2 id="recent-activity-title">Évolution récente</h2><p className="activity-status">Données historiques insuffisantes pour afficher une évolution récente.</p></section>
 
   const { resume } = activity
