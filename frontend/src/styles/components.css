@@ -172,3 +172,80 @@
   .learner-card__progress { grid-column: 1; }
   .learner-card__action { align-self: end; grid-column: 2; text-align: right; }
 }
+
+/* Learner detail: a focused individual follow-up workspace */
+.learner-detail { max-width: 70rem; }
+.learner-header { border-bottom: 1px solid var(--color-border); padding-bottom: var(--space-xl); }
+.learner-header__back { margin-bottom: var(--space-xl); }
+.learner-header__content { align-items: flex-start; display: flex; gap: var(--space-xl); justify-content: space-between; }
+.learner-header__content h1 { margin-bottom: var(--space-lg); }
+.learner-header__meta { display: flex; flex-wrap: wrap; gap: var(--space-lg); margin: 0; }
+.learner-header__meta div { border-left: 2px solid var(--color-border); padding-left: var(--space-md); }
+.learner-header__meta dt, .learner-header__risk > span { color: var(--color-text-muted); font-size: var(--font-size-xs); font-weight: 700; margin-bottom: var(--space-xs); text-transform: uppercase; }
+.learner-header__meta dd { font-size: var(--font-size-sm); font-weight: 700; margin: 0; }
+.learner-header__risk { align-items: flex-end; display: grid; justify-items: end; padding-top: var(--space-sm); }
+.learner-detail > .temporary-situation { margin-top: var(--space-xl); max-width: none; }
+.learner-detail__grid { display: grid; gap: var(--space-xl); grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--space-xl); }
+.learner-detail__grid > *, .learner-detail > .intervention-history { margin: 0; max-width: none; min-width: 0; }
+.learner-detail > .intervention-history { margin-top: var(--space-xl); }
+.section-card__heading { align-items: flex-start; display: flex; gap: var(--space-lg); justify-content: space-between; }
+.section-card__heading .eyebrow { margin-bottom: var(--space-xs); }
+.section-card__heading > div > p:last-child { color: var(--color-text-muted); font-size: var(--font-size-sm); line-height: var(--line-height-normal); margin: var(--space-sm) 0 0; }
+.section-count { align-items: center; background: var(--color-surface-subtle); border-radius: var(--radius-pill); color: var(--color-text-muted); display: inline-flex; font-size: var(--font-size-sm); font-weight: 700; height: 2rem; justify-content: center; min-width: 2rem; }
+.section-empty { background: var(--color-bg); border: 1px dashed var(--color-border-strong); border-radius: var(--radius-md); color: var(--color-text-muted); font-size: var(--font-size-sm); line-height: var(--line-height-normal); margin-top: var(--space-xl); padding: var(--space-lg); }
+
+.risk-reasons { margin-top: 0; }
+.risk-reasons ul { display: grid; gap: var(--space-sm); margin-top: var(--space-xl); }
+.risk-reason-item { gap: var(--space-md); padding: var(--space-md); }
+.risk-reason-item__icon { background: var(--color-warning-subtle); color: var(--color-warning); }
+.risk-reason-item__content { display: grid; gap: var(--space-xs); min-width: 0; }
+.risk-reason-item__heading { align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.risk-reason-item__heading strong { font-size: var(--font-size-sm); }
+.risk-reason-item__level { border-radius: var(--radius-pill); font-size: var(--font-size-xs); font-weight: 700; padding: 0.125rem 0.4rem; }
+.risk-reason-item__level--rouge { background: var(--color-danger-subtle); color: var(--color-danger); }
+.risk-reason-item__level--orange { background: var(--color-warning-subtle); color: var(--color-warning); }
+.risk-reason-item__value { color: var(--color-text-muted); font-size: var(--font-size-sm); }
+
+.recent-activity__heading { margin-bottom: var(--space-lg); }
+.activity-groups { gap: var(--space-sm); }
+.activity-group { padding: var(--space-md); }
+.activity-group h3 { font-size: var(--font-size-sm); margin-bottom: var(--space-md); }
+.activity-group dl { gap: var(--space-sm); }
+.activity-metric { padding-left: var(--space-sm); }
+.activity-metric dd { font-size: var(--font-size-sm); }
+.section-skeleton { display: grid; gap: var(--space-sm); grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: var(--space-xl); }
+.section-skeleton span { animation: dashboard-shimmer 1.5s ease-in-out infinite; background: linear-gradient(90deg, var(--color-surface-subtle) 25%, var(--color-surface) 50%, var(--color-surface-subtle) 75%); background-size: 200% 100%; border-radius: var(--radius-md); height: 6.5rem; }
+
+.intervention-form form { gap: var(--space-sm); margin-top: var(--space-lg); max-width: none; }
+.intervention-form textarea { min-height: 5.5rem; }
+.intervention-history { padding-bottom: var(--space-xl); }
+.intervention-list { gap: 0; margin-top: var(--space-xl); position: relative; }
+.intervention-list::before { background: var(--color-border); bottom: var(--space-lg); content: ''; left: 0.44rem; position: absolute; top: var(--space-lg); width: 2px; }
+.intervention-item { background: transparent; border-left: 0; border-radius: 0; display: grid; gap: var(--space-md); grid-template-columns: 1rem minmax(0, 1fr); padding: 0 0 var(--space-xl); position: relative; }
+.intervention-item:last-child { padding-bottom: 0; }
+.intervention-item__dot { background: var(--color-info); border: 3px solid var(--color-surface); border-radius: 50%; height: 0.875rem; margin-top: 0.22rem; position: relative; width: 0.875rem; z-index: 1; }
+.intervention-item h3 { margin-bottom: var(--space-xs); }
+.intervention-item__meta { color: var(--color-text-muted); }
+
+.reengagement-section__description { margin-top: var(--space-md); }
+.reengagement-observation { gap: var(--space-sm); margin: var(--space-lg) 0; }
+.reengagement-observation div { padding-left: var(--space-sm); }
+.reengagement-signals { gap: var(--space-sm); }
+.reengagement-signal { padding: var(--space-md); }
+.reengagement-signal h3 { font-size: var(--font-size-sm); margin-bottom: var(--space-md); }
+.reengagement-signal__trend { margin-top: var(--space-md); }
+
+@media (max-width: 60rem) {
+  .learner-detail__grid { grid-template-columns: 1fr; }
+  .activity-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 48rem) {
+  .learner-header__content { flex-direction: column; gap: var(--space-lg); }
+  .learner-header__risk { align-items: flex-start; justify-items: start; padding-top: 0; }
+  .learner-header__meta { gap: var(--space-md); }
+  .learner-detail__grid { gap: var(--space-lg); margin-top: var(--space-lg); }
+  .learner-detail > .temporary-situation, .learner-detail > .intervention-history { margin-top: var(--space-lg); }
+  .activity-groups { grid-template-columns: 1fr; }
+  .section-skeleton { grid-template-columns: 1fr; }
+}
