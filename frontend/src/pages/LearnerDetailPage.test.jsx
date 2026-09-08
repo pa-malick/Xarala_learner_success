@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import LearnerDetailPage from './LearnerDetailPage'
 import { AuthProvider } from '../auth/AuthProvider'
+import { ToastProvider } from '../context/ToastContext'
 import { closeTemporarySituation, createIntervention, createTemporarySituation, getInterventions, getLearnerById, getRecentActivity, getReengagement, getTemporarySituation } from '../services/learnerSuccessApi'
 
 vi.mock('../services/learnerSuccessApi', () => ({ getLearnerById: vi.fn(), getRecentActivity: vi.fn(), createIntervention: vi.fn(), getInterventions: vi.fn(), getReengagement: vi.fn(), getTemporarySituation: vi.fn(), createTemporarySituation: vi.fn(), closeTemporarySituation: vi.fn(), getCurrentMentor: vi.fn(), login: vi.fn(), logout: vi.fn() }))
@@ -32,7 +33,7 @@ const reengagement = { etat: 'aucune_intervention', signaux: [] }
 // Aucun jeton n'est stocke ici, donc AuthProvider demarre anonyme et
 // n'appelle pas le serveur.
 function renderPage() {
-  return render(<AuthProvider><MemoryRouter initialEntries={['/learner-success/learners/APP1']}><Routes><Route path="/learner-success/learners/:learnerId" element={<LearnerDetailPage />} /></Routes></MemoryRouter></AuthProvider>)
+  return render(<ToastProvider><AuthProvider><MemoryRouter initialEntries={['/learner-success/learners/APP1']}><Routes><Route path="/learner-success/learners/:learnerId" element={<LearnerDetailPage />} /></Routes></MemoryRouter></AuthProvider></ToastProvider>)
 }
 
 beforeEach(() => { getInterventions.mockResolvedValue([]) })

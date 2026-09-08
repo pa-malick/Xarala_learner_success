@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import LearnerSuccessPage from './LearnerSuccessPage'
 import { AuthProvider } from '../auth/AuthProvider'
+import { ToastProvider } from '../context/ToastContext'
 import { getCohorts, getLearners, getLearnersByCohort } from '../services/learnerSuccessApi'
 
 vi.mock('../services/learnerSuccessApi', () => ({ getLearners: vi.fn(), getCohorts: vi.fn(), getLearnersByCohort: vi.fn(), getCurrentMentor: vi.fn(), login: vi.fn(), logout: vi.fn() }))
@@ -17,7 +18,7 @@ const dashboard = {
 }
 
 // Voir LearnerDetailPage.test.jsx : l'en-tete a besoin du fournisseur de session.
-function renderPage() { return render(<AuthProvider><MemoryRouter><LearnerSuccessPage /></MemoryRouter></AuthProvider>) }
+function renderPage() { return render(<ToastProvider><AuthProvider><MemoryRouter><LearnerSuccessPage /></MemoryRouter></AuthProvider></ToastProvider>) }
 
 afterEach(() => {
   cleanup()

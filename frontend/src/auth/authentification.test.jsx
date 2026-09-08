@@ -1,10 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AuthProvider } from './AuthProvider'
+import { AuthProvider, useAuth } from './AuthProvider'
 import RequireAuth from './RequireAuth'
 import LoginPage from '../pages/LoginPage'
 import Header from '../components/layout/Header'
+import { ToastProvider } from '../context/ToastContext'
 import { getCurrentMentor, login } from '../services/learnerSuccessApi'
 import { clearSession, readToken, saveSession } from '../services/session'
 
@@ -27,17 +28,24 @@ function PageProtegee() {
   return <p>Contenu réservé aux mentors</p>
 }
 
+function LogoutControl() {
+  const { logout } = useAuth()
+  return <button type="button" onClick={logout}>Se déconnecter du test</button>
+}
+
 function renderApp(entree = '/learner-success') {
   return render(
-    <AuthProvider>
-      <MemoryRouter initialEntries={[entree]}>
-        <Routes>
-          <Route path="/connexion" element={<LoginPage />} />
-          <Route path="/learner-success" element={<RequireAuth><PageProtegee /></RequireAuth>} />
-          <Route path="/learner-success/learners/:learnerId" element={<RequireAuth><PageProtegee /></RequireAuth>} />
-        </Routes>
-      </MemoryRouter>
-    </AuthProvider>,
+    <ToastProvider>
+      <AuthProvider>
+        <MemoryRouter initialEntries={[entree]}>
+          <Routes>
+            <Route path="/connexion" element={<LoginPage />} />
+            <Route path="/learner-success" element={<RequireAuth><PageProtegee /></RequireAuth>} />
+            <Route path="/learner-success/learners/:learnerId" element={<RequireAuth><PageProtegee /></RequireAuth>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>
+    </ToastProvider>,
   )
 }
 
@@ -114,6 +122,7 @@ describe('écran de connexion', () => {
     // La page d'origine est retrouvee, pas la liste par defaut.
     expect(await screen.findByText('Contenu réservé aux mentors')).toBeInTheDocument()
     expect(login).toHaveBeenCalledWith('papa.malick', 'xarala2026')
+    expect(screen.getByRole('status')).toHaveTextContent('Connexion réussie. Bienvenue, Papa Malick Thioub.')
   })
 
   it('affiche un message clair sur un mot de passe incorrect et vide le champ', async () => {
@@ -129,6 +138,7 @@ describe('écran de connexion', () => {
     // L'identifiant reste, le mot de passe est efface : une seule saisie a refaire.
     expect(screen.getByLabelText('Identifiant mentor')).toHaveValue('papa.malick')
     expect(screen.getByLabelText('Mot de passe')).toHaveValue('')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
   it('distingue un service indisponible d’un refus d’identifiants', async () => {
@@ -170,7 +180,7 @@ describe('écran de connexion', () => {
 
 describe('en-tête', () => {
   function renderHeader() {
-    return render(<AuthProvider><MemoryRouter><Header /></MemoryRouter></AuthProvider>)
+    return render(<ToastProvider><AuthProvider><MemoryRouter><Header /></MemoryRouter></AuthProvider></ToastProvider>)
   }
 
   it('n’affiche aucun mentor tant que personne n’est connecté', () => {
@@ -188,5 +198,29 @@ describe('en-tête', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }))
     await waitFor(() => expect(screen.queryByText('Papa Malick Thioub')).not.toBeInTheDocument())
     expect(readToken()).toBeNull()
+  })
+})
+
+describe('déconnexion', () => {
+  it('redirige vers la connexion et conserve le toast global', async () => {
+    saveSession({ token: 'jeton-valide', mentor: MENTOR })
+    getCurrentMentor.mockResolvedValue(MENTOR)
+
+    render(
+      <ToastProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/learner-success']}>
+            <Routes>
+              <Route path="/connexion" element={<LoginPage />} />
+              <Route path="/learner-success" element={<RequireAuth><LogoutControl /></RequireAuth>} />
+            </Routes>
+          </MemoryRouter>
+        </AuthProvider>
+      </ToastProvider>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Se déconnecter du test' }))
+    expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Vous êtes déconnecté.')
   })
 })

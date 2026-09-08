@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { getCurrentMentor, login as loginRequest, logout as logoutRequest } from '../services/learnerSuccessApi'
 import { onSessionCleared, readMentor, readToken } from '../services/session'
+import { useToast } from '../context/ToastContext'
 
 const AuthContext = createContext(null)
 
@@ -11,6 +12,7 @@ const AuthContext = createContext(null)
 const CHECKING = 'checking'
 
 export function AuthProvider({ children }) {
+  const { showToast } = useToast()
   const [mentor, setMentor] = useState(() => (readToken() ? readMentor() : null))
   const [status, setStatus] = useState(() => (readToken() ? CHECKING : 'anonymous'))
 
@@ -36,6 +38,8 @@ export function AuthProvider({ children }) {
     const profile = await loginRequest(mentorId, password)
     setMentor(profile)
     setStatus('authenticated')
+    const mentorName = profile?.nom?.trim()
+    showToast({ message: mentorName ? `Connexion réussie. Bienvenue, ${mentorName}.` : 'Connexion réussie.' })
     return profile
   }
 
@@ -43,6 +47,7 @@ export function AuthProvider({ children }) {
     logoutRequest()
     setMentor(null)
     setStatus('anonymous')
+    showToast({ message: 'Vous êtes déconnecté.' })
   }
 
   return (
