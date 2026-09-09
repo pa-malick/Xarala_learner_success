@@ -76,7 +76,7 @@ describe('ReengagementSection', () => {
   it('conserve la section et permet de réessayer après une erreur API', async () => {
     getReengagement.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(detected)
     render(<ReengagementSection learnerId="APP1" />)
-    expect(await screen.findByText('Impossible de charger le suivi post-intervention.')).toBeInTheDocument()
+    expect(await screen.findByText('Impossible de charger ces données pour le moment.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     await waitFor(() => expect(screen.getByText('Reprise détectée')).toBeInTheDocument())
     expect(getReengagement).toHaveBeenCalledTimes(2)

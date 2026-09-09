@@ -29,7 +29,8 @@ export default function RecentActivity({ learnerId }) {
   useEffect(() => { loadActivity() }, [learnerId])
 
   if (!activity && !error) return <section className="recent-activity" aria-labelledby="recent-activity-title"><h2 id="recent-activity-title">Évolution récente</h2><div className="section-skeleton" aria-label="Chargement de l’activité récente"><span /><span /><span /></div></section>
-  if (error) return <section className="recent-activity" aria-labelledby="recent-activity-title"><h2 id="recent-activity-title">Évolution récente</h2><p className="activity-status" role="alert">Impossible de charger l’activité récente.</p><button className="retry-button" type="button" onClick={loadActivity}>Réessayer</button></section>
+  if (error?.status === 401) return null
+  if (error) return <section className="recent-activity" aria-labelledby="recent-activity-title"><h2 id="recent-activity-title">Évolution récente</h2><p className="activity-status" role="alert">{error.status === 403 ? 'Vous n’avez pas accès à ces données.' : error.status === 404 ? 'Cette activité récente n’est plus disponible.' : 'Impossible de charger ces données pour le moment.'}</p>{error.status !== 403 && error.status !== 404 && <button className="retry-button" type="button" onClick={loadActivity}>Réessayer</button>}</section>
   if (!activity.historique_disponible) return <section className="recent-activity" aria-labelledby="recent-activity-title"><h2 id="recent-activity-title">Évolution récente</h2><p className="activity-status">Données historiques insuffisantes pour afficher une évolution récente.</p></section>
 
   const { resume } = activity

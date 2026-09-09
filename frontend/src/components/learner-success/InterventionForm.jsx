@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { createIntervention } from '../../services/learnerSuccessApi'
-import { useToast } from '../../context/ToastContext'
 import { INTERVENTION_CAUSES } from '../../utils/interventionCauses'
+import { useToast } from '../../context/ToastContext'
 
 const ACTIONS = [
   { value: 'appel', label: 'Appel' },
@@ -12,7 +12,8 @@ const ACTIONS = [
 function errorMessage(error) {
   if (error.status === 422) return 'Le formulaire est invalide. Vérifiez le type d’intervention et les informations saisies.'
   if (error.status === 404) return 'Cet apprenant n’existe plus. L’intervention n’a pas été enregistrée.'
-  return 'Impossible d’enregistrer l’intervention. Veuillez réessayer.'
+  if (error.status === 403) return 'Vous n’avez pas accès à ces données.'
+  return 'Impossible d’enregistrer l’intervention pour le moment.'
 }
 
 export default function InterventionForm({ learnerId, onCreated }) {
@@ -36,7 +37,7 @@ export default function InterventionForm({ learnerId, onCreated }) {
       onCreated(intervention)
       showToast({ message: 'Intervention enregistrée.' })
     } catch (error) {
-      setError(errorMessage(error))
+      setError(error.status === 401 ? '' : errorMessage(error))
     } finally {
       setIsSubmitting(false)
     }
