@@ -70,7 +70,7 @@ function ReengagementComparison({ resumeAvant, resumeApres, signals }) {
   )
 }
 
-export default function ReengagementSection({ learnerId, refreshKey = 0 }) {
+export default function ReengagementSection({ learnerId, refreshKey = 0, onDataChange }) {
   const [reengagement, setReengagement] = useState(null)
   const [error, setError] = useState(null)
   const requestId = useRef(0)
@@ -81,7 +81,10 @@ export default function ReengagementSection({ learnerId, refreshKey = 0 }) {
     setError(null)
     try {
       const nextReengagement = await getReengagement(learnerId)
-      if (currentRequestId === requestId.current) setReengagement(nextReengagement)
+      if (currentRequestId === requestId.current) {
+        setReengagement(nextReengagement)
+        onDataChange?.(nextReengagement)
+      }
     } catch (requestError) {
       if (currentRequestId === requestId.current) setError(requestError)
     }

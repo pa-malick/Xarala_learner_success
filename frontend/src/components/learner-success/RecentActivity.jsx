@@ -9,7 +9,7 @@ function ActivityMetric({ label, value }) {
   return <div className="activity-metric"><dt>{label}</dt><dd>{value}</dd></div>
 }
 
-export default function RecentActivity({ learnerId }) {
+export default function RecentActivity({ learnerId, onDataChange }) {
   const [activity, setActivity] = useState(null)
   const [error, setError] = useState(null)
   const requestId = useRef(0)
@@ -20,7 +20,10 @@ export default function RecentActivity({ learnerId }) {
     setError(null)
     try {
       const nextActivity = await getRecentActivity(learnerId)
-      if (currentRequestId === requestId.current) setActivity(nextActivity)
+      if (currentRequestId === requestId.current) {
+        setActivity(nextActivity)
+        onDataChange?.(nextActivity)
+      }
     } catch (requestError) {
       if (currentRequestId === requestId.current) setError(requestError)
     }

@@ -9,6 +9,7 @@ import InterventionForm from '../components/learner-success/InterventionForm'
 import InterventionHistory from '../components/learner-success/InterventionHistory'
 import ReengagementSection from '../components/learner-success/ReengagementSection'
 import TemporarySituation from '../components/learner-success/TemporarySituation'
+import LearnerDecisionSummary from '../components/learner-success/LearnerDecisionSummary'
 import { getLearnerById } from '../services/learnerSuccessApi'
 
 export default function LearnerDetailPage() {
@@ -17,6 +18,10 @@ export default function LearnerDetailPage() {
   const [learner, setLearner] = useState(null)
   const [error, setError] = useState(null)
   const [interventionsVersion, setInterventionsVersion] = useState(0)
+  const [activity, setActivity] = useState(undefined)
+  const [temporarySituation, setTemporarySituation] = useState(undefined)
+  const [interventions, setInterventions] = useState(undefined)
+  const [reengagement, setReengagement] = useState(undefined)
   const requestId = useRef(0)
   const returnContext = location.state?.from?.pathname === '/learner-success' ? location.state : null
   const backTo = returnContext ? `${returnContext.from.pathname}${returnContext.from.search ?? ''}` : '/learner-success'
@@ -28,7 +33,13 @@ export default function LearnerDetailPage() {
     setError(null)
     try {
       const nextLearner = await getLearnerById(learnerId)
-      if (currentRequestId === requestId.current) setLearner(nextLearner)
+      if (currentRequestId === requestId.current) {
+        setLearner(nextLearner)
+        setActivity(undefined)
+        setTemporarySituation(undefined)
+        setInterventions(undefined)
+        setReengagement(undefined)
+      }
     } catch (requestError) {
       if (currentRequestId === requestId.current) setError(requestError)
     }
@@ -46,14 +57,15 @@ export default function LearnerDetailPage() {
         {error && error.status !== 401 && error.status !== 404 && error.status !== 403 && <EmptyState title="Impossible de charger la fiche" description="Impossible de charger ces données pour le moment." action={<button className="retry-button" type="button" onClick={loadLearner}>Réessayer</button>} />}
         {learner && <main className="learner-detail">
           <LearnerHeader learner={learner} backTo={backTo} backState={backState} />
-          <TemporarySituation learnerId={learner.id} />
+          <LearnerDecisionSummary learner={learner} activity={activity} temporarySituation={temporarySituation} interventions={interventions} reengagement={reengagement} />
+          <TemporarySituation learnerId={learner.id} onDataChange={setTemporarySituation} />
           <div className="learner-detail__grid">
             <RiskReasons reasons={learner.reasons} />
-            <RecentActivity learnerId={learner.id} />
+            <RecentActivity learnerId={learner.id} onDataChange={setActivity} />
             <InterventionForm learnerId={learner.id} onCreated={() => setInterventionsVersion((version) => version + 1)} />
-            <ReengagementSection learnerId={learner.id} refreshKey={interventionsVersion} />
+            <ReengagementSection learnerId={learner.id} refreshKey={interventionsVersion} onDataChange={setReengagement} />
           </div>
-          <InterventionHistory learnerId={learner.id} refreshToken={interventionsVersion} />
+          <InterventionHistory learnerId={learner.id} refreshToken={interventionsVersion} onDataChange={setInterventions} />
         </main>}
     </>
   )

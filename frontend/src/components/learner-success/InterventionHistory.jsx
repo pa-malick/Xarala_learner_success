@@ -10,7 +10,7 @@ function formatDate(date) {
   return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(new Date(date)).replace(',', ' à')
 }
 
-export default function InterventionHistory({ learnerId, refreshToken }) {
+export default function InterventionHistory({ learnerId, refreshToken, onDataChange }) {
   const [interventions, setInterventions] = useState(null)
   const [error, setError] = useState(null)
   const requestId = useRef(0)
@@ -21,7 +21,10 @@ export default function InterventionHistory({ learnerId, refreshToken }) {
     setError(null)
     try {
       const nextInterventions = await getInterventions(learnerId)
-      if (currentRequestId === requestId.current) setInterventions(nextInterventions)
+      if (currentRequestId === requestId.current) {
+        setInterventions(nextInterventions)
+        onDataChange?.(nextInterventions)
+      }
     } catch (requestError) {
       if (currentRequestId === requestId.current) setError(requestError)
     }

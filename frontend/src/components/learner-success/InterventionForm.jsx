@@ -44,7 +44,7 @@ export default function InterventionForm({ learnerId, onCreated }) {
   }
 
   return (
-    <section className="intervention-form" aria-labelledby="intervention-form-title">
+    <section id="intervention-form" className="intervention-form" aria-labelledby="intervention-form-title">
       <div className="section-card__heading"><div><p className="eyebrow">Suivi mentor</p><h2 id="intervention-form-title">Enregistrer une intervention</h2><p>Consignez l’action et son contexte pour assurer la continuité du suivi.</p></div></div>
       <form onSubmit={submit}>
         <label htmlFor="intervention-type">Type d’intervention</label>

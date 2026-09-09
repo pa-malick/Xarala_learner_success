@@ -18,7 +18,7 @@ function canRetry(error) {
   return error?.status !== 401 && error?.status !== 403 && error?.status !== 404
 }
 
-export default function TemporarySituation({ learnerId }) {
+export default function TemporarySituation({ learnerId, onDataChange }) {
   const { showToast } = useToast()
   const [data, setData] = useState(null)
   const [loadError, setLoadError] = useState(null)
@@ -35,7 +35,10 @@ export default function TemporarySituation({ learnerId }) {
     setLoadError(null)
     try {
       const nextData = await getTemporarySituation(learnerId)
-      if (currentRequestId === requestId.current) setData(nextData)
+      if (currentRequestId === requestId.current) {
+        setData(nextData)
+        onDataChange?.(nextData)
+      }
     } catch (error) {
       if (currentRequestId === requestId.current) setLoadError(error)
     }
@@ -52,7 +55,9 @@ export default function TemporarySituation({ learnerId }) {
       const situation = await createTemporarySituation(learnerId, { motif, note })
       setMotif('')
       setNote('')
-      setData((current) => ({ ...(current ?? {}), situation_en_cours: situation }))
+      const nextData = { ...(data ?? {}), situation_en_cours: situation }
+      setData(nextData)
+      onDataChange?.(nextData)
       showToast({ message: 'Situation temporaire enregistrée.' })
     } catch (error) {
       setError(error.status === 401 ? '' : errorMessage(error, 'create'))
@@ -65,13 +70,15 @@ export default function TemporarySituation({ learnerId }) {
     setIsClosing(true)
     try {
       const closedSituation = await closeTemporarySituation(learnerId)
-      setData((current) => ({
-        ...(current ?? {}),
+      const nextData = {
+        ...(data ?? {}),
         situation_en_cours: null,
-        historique: (current?.historique ?? []).some((situation) => situation.situation_id === closedSituation.situation_id)
-          ? (current?.historique ?? []).map((situation) => situation.situation_id === closedSituation.situation_id ? closedSituation : situation)
-          : [...(current?.historique ?? []), closedSituation],
-      }))
+        historique: (data?.historique ?? []).some((situation) => situation.situation_id === closedSituation.situation_id)
+          ? (data?.historique ?? []).map((situation) => situation.situation_id === closedSituation.situation_id ? closedSituation : situation)
+          : [...(data?.historique ?? []), closedSituation],
+      }
+      setData(nextData)
+      onDataChange?.(nextData)
       showToast({ message: 'Situation temporaire clôturée.' })
     } catch (error) {
       setError(error.status === 401 ? '' : errorMessage(error, 'close'))
