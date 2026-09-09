@@ -102,7 +102,7 @@ export default function ReengagementSection({ learnerId, refreshKey = 0, onDataC
   return (
     <section className="reengagement-section" aria-labelledby="reengagement-title">
       <div className="reengagement-section__heading">
-        <div><p className="eyebrow">Étape 4 · Impact du suivi</p><h2 id="reengagement-title">Après l’intervention</h2><p className="reengagement-status">Suivi de l’activité depuis la dernière intervention.</p></div>
+        <div><p className="eyebrow">Impact du suivi</p><h2 id="reengagement-title">Après l’intervention</h2><p className="reengagement-status">Suivi de l’activité depuis la dernière intervention.</p></div>
         <span className={`reengagement-state reengagement-state--${state.tone}`}>{state.title}</span>
       </div>
       <p className="reengagement-section__description">{state.description}</p>
