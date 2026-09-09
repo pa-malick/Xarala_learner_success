@@ -57,6 +57,7 @@ describe('LearnerDetailPage', () => {
     expect(screen.getByText('Dev Web')).toBeInTheDocument()
     expect(screen.getByText('APP1')).toBeInTheDocument()
     expect(screen.getByText('Risque élevé')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Résumé décisionnel' })).toBeInTheDocument()
     expect(screen.getByText('Pourquoi cet apprenant est signalé ?')).toBeInTheDocument()
     expect(screen.getByText(learner.reasons[0].libelle)).toBeInTheDocument()
     expect(screen.getByText(learner.reasons[1].libelle)).toBeInTheDocument()
@@ -227,7 +228,7 @@ describe('LearnerDetailPage', () => {
     fireEvent.change(screen.getByLabelText('Motif'), { target: { value: 'Panne de machine' } })
     fireEvent.change(within(screen.getByRole('heading', { name: 'Signaler une situation temporaire' }).closest('form')).getByLabelText(/Note/), { target: { value: 'PC en réparation' } })
     fireEvent.click(screen.getByRole('button', { name: 'Signaler une situation temporaire' }))
-    expect(await screen.findByText('Situation temporaire en cours')).toBeInTheDocument()
+    expect((await screen.findAllByText('Situation temporaire en cours')).length).toBeGreaterThan(0)
     expect(createTemporarySituation).toHaveBeenCalledWith('APP1', { motif: 'Panne de machine', note: 'PC en réparation' })
     expect(screen.getByText('PC en réparation')).toBeInTheDocument()
     expect(screen.getByText('Risque élevé')).toBeInTheDocument()
@@ -299,5 +300,50 @@ describe('LearnerDetailPage', () => {
     resolveCreation({ situation_id: 'SIT1', motif: 'Panne de machine', date_enregistrement: '2026-08-15T02:53:48Z', en_cours: true })
     expect(await screen.findByText('Situation temporaire enregistrée.')).toBeInTheDocument()
     expect(screen.getAllByText('Situation temporaire enregistrée.')).toHaveLength(1)
+  })
+
+  it('synthétise le risque, la situation, la dernière intervention et la reprise sans appel supplémentaire', async () => {
+    const situation = { situation_id: 'SIT1', motif: 'Panne de machine', date_enregistrement: '2026-09-08T10:00:00Z', en_cours: true }
+    getLearnerById.mockResolvedValue(learner)
+    getRecentActivity.mockResolvedValue(activity)
+    getTemporarySituation.mockResolvedValue({ situation_en_cours: situation, historique: [] })
+    getInterventions.mockResolvedValue([{ intervention_id: 'INT1', type_action: 'appel', date: '2026-09-08T10:00:00Z', cause: 'technique' }])
+    getReengagement.mockResolvedValue({ etat: 'reprise_detectee', signaux: [] })
+    renderPage()
+
+    await screen.findAllByText('Panne de machine')
+    const summary = screen.getByRole('heading', { name: 'Résumé décisionnel' }).closest('section')
+    expect(within(summary).getByText('Inactivité')).toBeInTheDocument()
+    expect(within(summary).getByText('Absences')).toBeInTheDocument()
+    expect(within(summary).getByText('Situation temporaire en cours')).toBeInTheDocument()
+    expect(within(summary).getByText('Panne de machine')).toBeInTheDocument()
+    expect((await within(summary).findAllByText((_, element) => element?.textContent === 'Appel — 8 sept. 2026')).length).toBeGreaterThan(0)
+    expect(within(summary).getByText('Reprise détectée')).toBeInTheDocument()
+    expect(within(summary).getByRole('link', { name: 'Clôturer la situation temporaire' })).toHaveAttribute('href', '#temporary-situation-title')
+    await waitFor(() => expect(getRecentActivity).toHaveBeenCalledTimes(1))
+    expect(getTemporarySituation).toHaveBeenCalledTimes(1)
+    expect(getInterventions).toHaveBeenCalledTimes(1)
+    expect(getReengagement).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('heading', { name: 'Pourquoi cet apprenant est signalé ?' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Historique des interventions' })).toBeInTheDocument()
+  })
+
+  it.each([
+    ['pas_encore_de_reprise', 'Pas encore de reprise'],
+    ['donnees_insuffisantes', 'Données insuffisantes'],
+    ['aucune_intervention', 'Aucune intervention'],
+  ])('affiche l’état compact de réengagement « %s »', async (etat, label) => {
+    getLearnerById.mockResolvedValue(learner)
+    getRecentActivity.mockResolvedValue(activity)
+    getTemporarySituation.mockResolvedValue({ situation_en_cours: null, historique: [] })
+    getInterventions.mockResolvedValue([])
+    getReengagement.mockResolvedValue({ etat, signaux: [] })
+    renderPage()
+
+    const summary = await screen.findByRole('heading', { name: 'Résumé décisionnel' }).then((heading) => heading.closest('section'))
+    expect(await within(summary).findByText('Aucune situation temporaire')).toBeInTheDocument()
+    expect(within(summary).getByText('Aucune intervention enregistrée')).toBeInTheDocument()
+    expect(within(summary).getByText(label)).toBeInTheDocument()
+    expect(within(summary).getByRole('link', { name: 'Enregistrer une intervention' })).toHaveAttribute('href', '#intervention-form-title')
   })
 })
