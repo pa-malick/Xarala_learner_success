@@ -58,13 +58,15 @@ export default function LearnerDetailPage() {
         {learner && <main className="learner-detail">
           <LearnerHeader learner={learner} backTo={backTo} backState={backState} />
           <LearnerDecisionSummary learner={learner} activity={activity} temporarySituation={temporarySituation} interventions={interventions} reengagement={reengagement} />
-          <TemporarySituation learnerId={learner.id} onDataChange={setTemporarySituation} />
-          <div className="learner-detail__grid">
+          <div className="learner-detail__narrative">
             <RiskReasons reasons={learner.reasons} />
-            <RecentActivity learnerId={learner.id} onDataChange={setActivity} />
-            <InterventionForm learnerId={learner.id} onCreated={() => setInterventionsVersion((version) => version + 1)} />
-            <ReengagementSection learnerId={learner.id} refreshKey={interventionsVersion} onDataChange={setReengagement} />
+            <TemporarySituation learnerId={learner.id} onDataChange={setTemporarySituation} />
+            <div className="learner-detail__action-impact">
+              <InterventionForm learnerId={learner.id} onCreated={() => setInterventionsVersion((version) => version + 1)} />
+              <ReengagementSection learnerId={learner.id} refreshKey={interventionsVersion} onDataChange={setReengagement} />
+            </div>
           </div>
+          <RecentActivity learnerId={learner.id} onDataChange={setActivity} />
           <InterventionHistory learnerId={learner.id} refreshToken={interventionsVersion} onDataChange={setInterventions} />
         </main>}
     </>
