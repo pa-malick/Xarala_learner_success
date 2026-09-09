@@ -36,6 +36,11 @@ function renderPage(entry = '/learner-success/learners/APP1') {
   return render(<ToastProvider><AuthProvider><MemoryRouter initialEntries={[entry]}><Routes><Route path="/learner-success/learners/:learnerId" element={<LearnerDetailPage />} /></Routes></MemoryRouter></AuthProvider></ToastProvider>)
 }
 
+async function openTemporarySituationForm() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Signaler une situation temporaire' }))
+  return screen.findByRole('heading', { name: 'Signaler une situation temporaire' })
+}
+
 beforeEach(() => { getInterventions.mockResolvedValue([]) })
 
 afterEach(() => {
@@ -70,6 +75,14 @@ describe('LearnerDetailPage', () => {
     expect(screen.getByText('43 %')).toBeInTheDocument()
     expect(screen.getByText('+2.5 pts')).toBeInTheDocument()
     expect(screen.getByText(/12 août 2026/)).toBeInTheDocument()
+    const sectionTitles = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+    expect(sectionTitles).toEqual(expect.arrayContaining(['Résumé décisionnel', 'Pourquoi cet apprenant est signalé ?', 'Situation temporaire', 'Enregistrer une intervention', 'Après l’intervention', 'Évolution récente', 'Historique des interventions']))
+    expect(sectionTitles.indexOf('Pourquoi cet apprenant est signalé ?')).toBeGreaterThan(sectionTitles.indexOf('Résumé décisionnel'))
+    expect(sectionTitles.indexOf('Situation temporaire')).toBeGreaterThan(sectionTitles.indexOf('Pourquoi cet apprenant est signalé ?'))
+    expect(sectionTitles.indexOf('Enregistrer une intervention')).toBeGreaterThan(sectionTitles.indexOf('Situation temporaire'))
+    expect(sectionTitles.indexOf('Après l’intervention')).toBeGreaterThan(sectionTitles.indexOf('Enregistrer une intervention'))
+    expect(sectionTitles.indexOf('Évolution récente')).toBeGreaterThan(sectionTitles.indexOf('Après l’intervention'))
+    expect(sectionTitles.indexOf('Historique des interventions')).toBeGreaterThan(sectionTitles.indexOf('Évolution récente'))
   })
 
   it('affiche une erreur API et permet de réessayer', async () => {
@@ -224,7 +237,7 @@ describe('LearnerDetailPage', () => {
     createTemporarySituation.mockResolvedValue(situation)
     getTemporarySituation.mockResolvedValue({ situation_en_cours: null, historique: [] })
     renderPage()
-    await screen.findByRole('heading', { name: 'Signaler une situation temporaire' })
+    await openTemporarySituationForm()
     fireEvent.change(screen.getByLabelText('Motif'), { target: { value: 'Panne de machine' } })
     fireEvent.change(within(screen.getByRole('heading', { name: 'Signaler une situation temporaire' }).closest('form')).getByLabelText(/Note/), { target: { value: 'PC en réparation' } })
     fireEvent.click(screen.getByRole('button', { name: 'Signaler une situation temporaire' }))
@@ -249,7 +262,7 @@ describe('LearnerDetailPage', () => {
     renderPage()
     await screen.findByRole('button', { name: 'Clôturer la situation' })
     fireEvent.click(screen.getByRole('button', { name: 'Clôturer la situation' }))
-    expect(await screen.findByRole('heading', { name: 'Signaler une situation temporaire' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Signaler une situation temporaire' })).toBeInTheDocument()
     expect(closeTemporarySituation).toHaveBeenCalledWith('APP1')
     expect(screen.getByText('Risque élevé')).toBeInTheDocument()
     expect(getTemporarySituation).toHaveBeenCalledTimes(1)
@@ -262,7 +275,7 @@ describe('LearnerDetailPage', () => {
     getRecentActivity.mockResolvedValue(activity)
     createTemporarySituation.mockRejectedValue({ status: 409, detail: 'Une situation temporaire est déjà ouverte.' })
     renderPage()
-    await screen.findByRole('heading', { name: 'Signaler une situation temporaire' })
+    await openTemporarySituationForm()
     fireEvent.change(screen.getByLabelText('Motif'), { target: { value: 'Panne de machine' } })
     fireEvent.click(screen.getByRole('button', { name: 'Signaler une situation temporaire' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Une situation temporaire est déjà ouverte.')
@@ -280,7 +293,7 @@ describe('LearnerDetailPage', () => {
     await screen.findByRole('button', { name: 'Clôturer la situation' })
     fireEvent.click(screen.getByRole('button', { name: 'Clôturer la situation' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Aucune situation temporaire active à clôturer.')
-    expect(await screen.findByRole('heading', { name: 'Signaler une situation temporaire' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Signaler une situation temporaire' })).toBeInTheDocument()
     expect(getTemporarySituation).toHaveBeenCalledTimes(1)
     expect(screen.queryByText('Situation temporaire clôturée.')).not.toBeInTheDocument()
   })
@@ -291,7 +304,7 @@ describe('LearnerDetailPage', () => {
     let resolveCreation
     createTemporarySituation.mockImplementation(() => new Promise((resolve) => { resolveCreation = resolve }))
     renderPage()
-    await screen.findByRole('heading', { name: 'Signaler une situation temporaire' })
+    await openTemporarySituationForm()
     fireEvent.change(screen.getByLabelText('Motif'), { target: { value: 'Panne de machine' } })
     const submitButton = screen.getByRole('button', { name: 'Signaler une situation temporaire' })
     fireEvent.click(submitButton)

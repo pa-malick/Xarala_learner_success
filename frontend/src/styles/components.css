@@ -156,6 +156,12 @@
 .temporary-situation__heading, .detail-intro__heading, .reengagement-section__heading, .learner-card__heading { align-items: flex-start; display: flex; gap: var(--space-lg); justify-content: space-between; }
 .temporary-situation__heading .eyebrow { color: var(--color-info); }
 .temporary-situation__active { margin-top: var(--space-xl); }
+.temporary-situation__empty { align-items: center; background: var(--color-bg); border: 1px dashed var(--color-border-strong); border-radius: var(--radius-md); display: flex; gap: var(--space-md); justify-content: space-between; margin-top: var(--space-lg); padding: var(--space-md); }
+.temporary-situation__empty p { color: var(--color-text-muted); font-size: var(--font-size-sm); margin: 0; }
+.temporary-situation__open, .temporary-situation__cancel { font: inherit; }
+.temporary-situation__open { flex: 0 0 auto; }
+.temporary-situation__form-heading { align-items: center; display: flex; gap: var(--space-md); justify-content: space-between; }
+.temporary-situation__cancel { background: transparent; border: 0; color: var(--color-text-muted); cursor: pointer; padding: var(--space-xs); }
 .temporary-situation__active h3, .temporary-situation__form h3 { font-size: var(--font-size-md); margin-bottom: var(--space-md); }
 .temporary-situation__motif { font-size: var(--font-size-lg); font-weight: 700; margin-bottom: var(--space-xs); }
 .temporary-situation__note { color: var(--color-text); line-height: var(--line-height-normal); margin-bottom: var(--space-md); }
@@ -273,10 +279,10 @@
 .learner-decision-summary__item strong { color: var(--color-text); }
 .learner-decision-summary__metric { margin-top: var(--space-sm) !important; }
 .learner-decision-summary__follow-up .button { margin-top: var(--space-md); text-align: center; width: 100%; }
-.learner-detail > .temporary-situation { margin-top: var(--space-xl); max-width: none; }
-.learner-detail__grid { display: grid; gap: var(--space-xl); grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--space-xl); }
-.learner-detail__grid > *, .learner-detail > .intervention-history { margin: 0; max-width: none; min-width: 0; }
-.learner-detail > .intervention-history { margin-top: var(--space-xl); }
+.learner-detail__narrative { display: grid; gap: var(--space-xl); margin-top: var(--space-xl); }
+.learner-detail__narrative > *, .learner-detail > .recent-activity, .learner-detail > .intervention-history { margin: 0; max-width: none; min-width: 0; }
+.learner-detail__action-impact { display: grid; gap: var(--space-xl); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.learner-detail > .recent-activity, .learner-detail > .intervention-history { margin-top: var(--space-xl); }
 .section-card__heading { align-items: flex-start; display: flex; gap: var(--space-lg); justify-content: space-between; }
 .section-card__heading .eyebrow { margin-bottom: var(--space-xs); }
 .section-card__heading > div > p:last-child { color: var(--color-text-muted); font-size: var(--font-size-sm); line-height: var(--line-height-normal); margin: var(--space-sm) 0 0; }
@@ -325,7 +331,7 @@
 .reengagement-signal__trend { margin-top: var(--space-md); }
 
 @media (max-width: 60rem) {
-  .learner-detail__grid { grid-template-columns: 1fr; }
+  .learner-detail__action-impact { grid-template-columns: 1fr; }
   .learner-decision-summary__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .activity-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -337,10 +343,11 @@
   .learner-decision-summary__grid { grid-template-columns: 1fr; gap: var(--space-md); margin-top: var(--space-lg); }
   .learner-header__risk { align-items: flex-start; justify-items: start; padding-top: 0; }
   .learner-header__meta { gap: var(--space-md); }
-  .learner-detail__grid { gap: var(--space-lg); margin-top: var(--space-lg); }
-  .learner-detail > .temporary-situation, .learner-detail > .intervention-history { margin-top: var(--space-lg); }
+  .learner-detail__narrative, .learner-detail__action-impact { gap: var(--space-lg); }
+  .learner-detail__narrative, .learner-detail > .recent-activity, .learner-detail > .intervention-history { margin-top: var(--space-lg); }
   .activity-groups { grid-template-columns: 1fr; }
   .section-skeleton { grid-template-columns: 1fr; }
+  .temporary-situation__empty { align-items: flex-start; flex-direction: column; }
 }
 
 @media (prefers-reduced-motion: reduce) {
