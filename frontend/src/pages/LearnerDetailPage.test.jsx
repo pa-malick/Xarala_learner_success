@@ -154,7 +154,9 @@ describe('LearnerDetailPage', () => {
     fireEvent.change(screen.getByLabelText(/Cause identifiée/), { target: { value: 'technique' } })
     fireEvent.change(within(screen.getByRole('heading', { name: 'Enregistrer une intervention' }).closest('section')).getByLabelText(/Note/), { target: { value: 'Injoignable' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer l’intervention' }))
-    expect(await screen.findByText('Intervention enregistrée.')).toBeInTheDocument()
+    expect(await screen.findByText('Intervention enregistrée.')).toHaveAttribute('class', 'toast__message')
+    expect(screen.getAllByText('Intervention enregistrée.')).toHaveLength(1)
+    expect(screen.queryByText('Intervention enregistrée avec succès.')).not.toBeInTheDocument()
     // L'auteur ne fait plus partie de l'appel : le serveur le lit dans le jeton.
     expect(createIntervention).toHaveBeenCalledWith('APP1', { type_action: 'appel', cause: 'technique', note: 'Injoignable' })
     expect(screen.getByLabelText('Type d’intervention')).toHaveValue('')
@@ -185,6 +187,7 @@ describe('LearnerDetailPage', () => {
     fireEvent.change(within(screen.getByRole('heading', { name: 'Enregistrer une intervention' }).closest('section')).getByLabelText(/Note/), { target: { value: 'À rappeler' } })
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer l’intervention' }))
     expect(await screen.findByText(/formulaire est invalide/)).toBeInTheDocument()
+    expect(screen.queryByText('Intervention enregistrée.')).not.toBeInTheDocument()
     expect(causeSelect).toHaveValue('financiere')
     expect(within(screen.getByRole('heading', { name: 'Enregistrer une intervention' }).closest('section')).getByLabelText(/Note/)).toHaveValue('À rappeler')
   })
@@ -230,6 +233,9 @@ describe('LearnerDetailPage', () => {
     expect(screen.getByText('Risque élevé')).toBeInTheDocument()
     expect(screen.getByText('Information mentor')).toBeInTheDocument()
     expect(getTemporarySituation).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Situation temporaire enregistrée.')).toHaveAttribute('class', 'toast__message')
+    expect(screen.getAllByText('Situation temporaire enregistrée.')).toHaveLength(1)
+    expect(screen.queryByText('Situation temporaire enregistrée avec succès.')).not.toBeInTheDocument()
   })
 
   it('clôture la situation temporaire sans masquer le risque', async () => {
@@ -246,6 +252,8 @@ describe('LearnerDetailPage', () => {
     expect(closeTemporarySituation).toHaveBeenCalledWith('APP1')
     expect(screen.getByText('Risque élevé')).toBeInTheDocument()
     expect(getTemporarySituation).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Situation temporaire clôturée.')).toHaveAttribute('class', 'toast__message')
+    expect(screen.getAllByText('Situation temporaire clôturée.')).toHaveLength(1)
   })
 
   it('affiche le détail backend lors d’un conflit de création', async () => {
@@ -257,6 +265,7 @@ describe('LearnerDetailPage', () => {
     fireEvent.change(screen.getByLabelText('Motif'), { target: { value: 'Panne de machine' } })
     fireEvent.click(screen.getByRole('button', { name: 'Signaler une situation temporaire' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Une situation temporaire est déjà ouverte.')
+    expect(screen.queryByText('Situation temporaire enregistrée.')).not.toBeInTheDocument()
   })
 
   it('gère un 404 à la clôture localement, sans relecture supplémentaire', async () => {
@@ -272,6 +281,7 @@ describe('LearnerDetailPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Aucune situation temporaire active à clôturer.')
     expect(await screen.findByRole('heading', { name: 'Signaler une situation temporaire' })).toBeInTheDocument()
     expect(getTemporarySituation).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Situation temporaire clôturée.')).not.toBeInTheDocument()
   })
 
   it('empêche une double soumission de situation temporaire', async () => {
@@ -287,5 +297,7 @@ describe('LearnerDetailPage', () => {
     fireEvent.click(submitButton)
     expect(createTemporarySituation).toHaveBeenCalledTimes(1)
     resolveCreation({ situation_id: 'SIT1', motif: 'Panne de machine', date_enregistrement: '2026-08-15T02:53:48Z', en_cours: true })
+    expect(await screen.findByText('Situation temporaire enregistrée.')).toBeInTheDocument()
+    expect(screen.getAllByText('Situation temporaire enregistrée.')).toHaveLength(1)
   })
 })

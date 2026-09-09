@@ -21,24 +21,23 @@ export default function InterventionForm({ learnerId, onCreated }) {
   const [typeAction, setTypeAction] = useState('')
   const [cause, setCause] = useState('')
   const [note, setNote] = useState('')
-  const [status, setStatus] = useState({ success: '', error: '' })
+  const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const submit = async (event) => {
     event.preventDefault()
     if (isSubmitting) return
-    setStatus({ success: '', error: '' })
+    setError('')
     setIsSubmitting(true)
     try {
       const intervention = await createIntervention(learnerId, { type_action: typeAction, cause, note })
       setTypeAction('')
       setCause('')
       setNote('')
-      setStatus({ success: '', error: '' })
-      showToast({ message: 'Intervention enregistrée.' })
       onCreated(intervention)
+      showToast({ message: 'Intervention enregistrée.' })
     } catch (error) {
-      setStatus({ success: '', error: error.status === 401 ? '' : errorMessage(error) })
+      setError(error.status === 401 ? '' : errorMessage(error))
     } finally {
       setIsSubmitting(false)
     }
@@ -60,7 +59,7 @@ export default function InterventionForm({ learnerId, onCreated }) {
         </select>
         <label htmlFor="intervention-note">Note <span className="form-optional">(facultative)</span></label>
         <textarea id="intervention-note" value={note} onChange={(event) => setNote(event.target.value)} disabled={isSubmitting} rows="3" />
-        {status.error && <p className="form-feedback form-feedback--error" role="alert">{status.error}</p>}
+        {error && <p className="form-feedback form-feedback--error" role="alert">{error}</p>}
         <button className="intervention-submit" type="submit" disabled={isSubmitting}>{isSubmitting ? 'Enregistrement…' : 'Enregistrer l’intervention'}</button>
       </form>
     </section>
