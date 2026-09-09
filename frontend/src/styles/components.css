@@ -158,7 +158,6 @@
 .temporary-situation__active { margin-top: var(--space-xl); }
 .temporary-situation__empty { align-items: center; background: var(--color-bg); border: 1px dashed var(--color-border-strong); border-radius: var(--radius-md); display: flex; gap: var(--space-md); justify-content: space-between; margin-top: var(--space-lg); padding: var(--space-md); }
 .temporary-situation__empty p { color: var(--color-text-muted); font-size: var(--font-size-sm); margin: 0; }
-.temporary-situation__open, .temporary-situation__cancel { font: inherit; }
 .temporary-situation__open { flex: 0 0 auto; }
 .temporary-situation__form-heading { align-items: center; display: flex; gap: var(--space-md); justify-content: space-between; }
 .temporary-situation__cancel { background: transparent; border: 0; color: var(--color-text-muted); cursor: pointer; padding: var(--space-xs); }
