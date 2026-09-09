@@ -7,6 +7,7 @@ import DashboardLoading from '../components/learner-success/DashboardLoading'
 import DashboardStats from '../components/learner-success/DashboardStats'
 import AlertsSummary from '../components/learner-success/AlertsSummary'
 import LearnerList from '../components/learner-success/LearnerList'
+import PriorityActionCenter from '../components/learner-success/PriorityActionCenter'
 import { getAlerts, getCohorts, getLearners, getLearnersByCohort } from '../services/learnerSuccessApi'
 import { filterLearnersByRisk, sortLearners } from '../utils/learnerPriority'
 
@@ -101,21 +102,26 @@ export default function LearnerSuccessPage() {
   const priorityLearners = dashboard
     ? sortLearners(filterLearnersByRisk(dashboard.learners, selectedRisk), selectedSort)
     : []
+  const actionLearners = dashboard ? sortLearners(filterLearnersByRisk(dashboard.learners), 'priority') : []
 
   return (
     <>
       <DashboardHeader />
-      <LearnerFilters cohorts={cohorts} cohort={selectedCohort} risk={selectedRisk} sort={selectedSort} onCohortChange={handleCohortChange} onRiskChange={(risk) => updateSearchParam('risque', { all: 'tous', rouge: 'rouge', orange: 'orange' }[risk], 'tous')} onSortChange={(sort) => updateSearchParam('tri', { priority: 'priorite', inactivity: 'inactivite', absences: 'absences', progress: 'progression' }[sort], 'priorite')} />
       {cohortsError && <p className="cohort-selector__error" role="alert">Impossible de charger les cohortes. La liste générale reste disponible. <button type="button" onClick={loadCohorts}>Réessayer</button></p>}
+      {!dashboard && error && <LearnerFilters cohorts={cohorts} cohort={selectedCohort} risk={selectedRisk} sort={selectedSort} onCohortChange={handleCohortChange} onRiskChange={(risk) => updateSearchParam('risque', { all: 'tous', rouge: 'rouge', orange: 'orange' }[risk], 'tous')} onSortChange={(sort) => updateSearchParam('tri', { priority: 'priorite', inactivity: 'inactivite', absences: 'absences', progress: 'progression' }[sort], 'priorite')} />}
       {!dashboard && !error && <DashboardLoading />}
       {error && error.status !== 401 && (error.status === 403
           ? <EmptyState title="Cohorte non autorisée" description="Cette cohorte ne vous est pas attribuée. Revenez à toutes les cohortes pour retrouver votre suivi." action={<button className="retry-button" type="button" onClick={() => handleCohortChange('')}>Revenir à toutes les cohortes</button>} />
           : <EmptyState role="alert" title="Impossible de charger le suivi" description={selectedCohort ? "Cette cohorte n’est plus disponible ou son suivi ne peut pas être chargé. Vous pouvez revenir à toutes les cohortes." : "Vérifiez que le service est disponible, puis réessayez."} action={<button className="retry-button" type="button" onClick={() => loadLearners(selectedCohort)}>Réessayer</button>} />)}
       {dashboard && <>
           <DashboardStats summary={dashboard.summary} />
-          <AlertsSummary alerts={alerts} loading={alertsLoading} error={alertsError} />
+          <section className="dashboard-action-area" aria-label="À traiter maintenant">
+            <AlertsSummary alerts={alerts} loading={alertsLoading} error={alertsError} />
+            <PriorityActionCenter learners={actionLearners} detailState={{ from: { pathname: '/learner-success', search: location.search }, scrollY: window.scrollY }} />
+          </section>
+          <LearnerFilters cohorts={cohorts} cohort={selectedCohort} risk={selectedRisk} sort={selectedSort} onCohortChange={handleCohortChange} onRiskChange={(risk) => updateSearchParam('risque', { all: 'tous', rouge: 'rouge', orange: 'orange' }[risk], 'tous')} onSortChange={(sort) => updateSearchParam('tri', { priority: 'priorite', inactivity: 'inactivite', absences: 'absences', progress: 'progression' }[sort], 'priorite')} />
           <section className="priority-list" aria-labelledby="priority-list-title">
-            <div className="section-heading"><div><h2 id="priority-list-title">Apprenants nécessitant votre attention</h2><p>{priorityLearners.length} apprenant{priorityLearners.length > 1 ? 's' : ''} à prioriser sur {dashboard.summary.total} suivis.</p></div>{dashboard.dateReference && <span className="reference-date">Données au {dashboard.dateReference}</span>}</div>
+            <div className="section-heading"><div><h2 id="priority-list-title">Tous les apprenants nécessitant votre attention</h2><p>{priorityLearners.length} apprenant{priorityLearners.length > 1 ? 's' : ''} affiché{priorityLearners.length > 1 ? 's' : ''} sur {dashboard.summary.total} suivis.</p></div>{dashboard.dateReference && <span className="reference-date">Données au {dashboard.dateReference}</span>}</div>
             {priorityLearners.length === 0 ? <EmptyState title="Aucun apprenant à prioriser" description={dashboard.learners.some((learner) => learner.riskLevel === 'rouge' || learner.riskLevel === 'orange') ? 'Aucun apprenant ne correspond aux filtres sélectionnés.' : 'Aucun apprenant ne nécessite une attention particulière pour le moment.'} /> : <LearnerList learners={priorityLearners} detailState={{ from: { pathname: '/learner-success', search: location.search }, scrollY: window.scrollY }} />}
           </section>
       </>}

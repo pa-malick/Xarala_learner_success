@@ -38,7 +38,7 @@ describe('LearnerSuccessPage', () => {
     getCohorts.mockResolvedValue([])
     getAlerts.mockResolvedValue({ total: 8, open: 5, critical: 2 })
     renderPage()
-    await screen.findByText('Moussa Ndiaye')
+    await screen.findAllByText('Moussa Ndiaye')
     expect(screen.getAllByText('Risque élevé')).not.toHaveLength(0)
     expect(screen.getAllByText('Risque modéré')).not.toHaveLength(0)
     const cards = document.querySelectorAll('.learner-card')
@@ -60,12 +60,48 @@ describe('LearnerSuccessPage', () => {
     expect(await screen.findByText('Aucune alerte ouverte actuellement.')).toBeInTheDocument()
   })
 
+  it('met en avant un aperçu limité et priorisé avant la liste complète', async () => {
+    getLearners.mockResolvedValue({
+      ...dashboard,
+      learners: [
+        { ...dashboard.learners[1], id: 'ORANGE', name: 'Orange', daysSinceLastConnection: 20 },
+        { ...dashboard.learners[0], id: 'RED-1', name: 'Rouge 1', daysSinceLastConnection: 1 },
+        { ...dashboard.learners[0], id: 'RED-9', name: 'Rouge 9', daysSinceLastConnection: 9 },
+        { ...dashboard.learners[0], id: 'RED-3', name: 'Rouge 3', daysSinceLastConnection: 3 },
+        { ...dashboard.learners[1], id: 'ORANGE-2', name: 'Orange 2', daysSinceLastConnection: 10 },
+      ],
+    })
+    getCohorts.mockResolvedValue([])
+    getAlerts.mockResolvedValue({ total: 2, open: 2, critical: 1 })
+    renderPage()
+
+    await screen.findAllByText('Rouge 9')
+    expect(screen.getByRole('heading', { name: 'À traiter maintenant' })).toBeInTheDocument()
+    expect([...document.querySelectorAll('.priority-learner h3')].map(({ textContent }) => textContent))
+      .toEqual(['Rouge 9', 'Rouge 3', 'Rouge 1', 'Orange'])
+    expect(screen.getByRole('link', { name: 'Ouvrir la fiche prioritaire de Rouge 9' })).toHaveAttribute('href', '/learner-success/learners/RED-9')
+    expect(screen.getByRole('heading', { name: 'Tous les apprenants nécessitant votre attention' })).toBeInTheDocument()
+  })
+
+  it('conserve les appels existants uniquement pour le centre de priorisation', async () => {
+    getLearners.mockResolvedValue(dashboard)
+    getCohorts.mockResolvedValue([])
+    getAlerts.mockResolvedValue({ total: 1, open: 1, critical: 0 })
+    renderPage()
+
+    await screen.findAllByText('Moussa Ndiaye')
+    expect(getLearners).toHaveBeenCalledTimes(1)
+    expect(getCohorts).toHaveBeenCalledTimes(1)
+    expect(getAlerts).toHaveBeenCalledTimes(1)
+    expect(getLearnersByCohort).not.toHaveBeenCalled()
+  })
+
   it('laisse le dashboard utilisable si les alertes échouent', async () => {
     getLearners.mockResolvedValue(dashboard)
     getCohorts.mockResolvedValue([])
     getAlerts.mockRejectedValue(new Error('offline'))
     renderPage()
-    expect(await screen.findByText('Moussa Ndiaye')).toBeInTheDocument()
+    expect((await screen.findAllByText('Moussa Ndiaye'))[0]).toBeInTheDocument()
     expect(screen.getByText('Les alertes ne sont pas disponibles pour le moment.')).toBeInTheDocument()
   })
 
@@ -83,7 +119,7 @@ describe('LearnerSuccessPage', () => {
     renderPage()
     expect(await screen.findByText('Impossible de charger le suivi')).toBeInTheDocument()
     screen.getByRole('button', { name: 'Réessayer' }).click()
-    await waitFor(() => expect(screen.getByText('Moussa Ndiaye')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getAllByText('Moussa Ndiaye')[0]).toBeInTheDocument())
     expect(getLearners).toHaveBeenCalledTimes(2)
   })
 
@@ -100,7 +136,7 @@ describe('LearnerSuccessPage', () => {
     getCohorts.mockResolvedValue([])
     renderPage()
 
-    expect(await screen.findByText('Rouge 14')).toBeInTheDocument()
+    expect((await screen.findAllByText('Rouge 14'))[0]).toBeInTheDocument()
     expect(screen.queryByText('Vert')).not.toBeInTheDocument()
     expect([...document.querySelectorAll('.learner-card h3')].map(({ textContent }) => textContent)).toEqual(['Rouge 14', 'Rouge 2', 'Orange'])
     expect(screen.getByLabelText('Risque')).toHaveValue('all')
@@ -119,10 +155,10 @@ describe('LearnerSuccessPage', () => {
     })
     getCohorts.mockResolvedValue([])
     renderPage()
-    await screen.findByText('Rouge')
+    await screen.findAllByText('Rouge')
     fireEvent.change(screen.getByLabelText('Risque'), { target: { value: 'orange' } })
     expect([...document.querySelectorAll('.learner-card h3')].map(({ textContent }) => textContent)).not.toContain('Rouge')
-    expect(screen.getByText('Orange A')).toBeInTheDocument()
+    expect(screen.getAllByText('Orange A')[0]).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Trier par'), { target: { value: 'progress' } })
     expect([...document.querySelectorAll('.learner-card h3')].map(({ textContent }) => textContent)).toEqual(['Orange B', 'Orange A'])
     expect(getLearners).toHaveBeenCalledTimes(1)
@@ -134,7 +170,7 @@ describe('LearnerSuccessPage', () => {
     getLearnersByCohort.mockResolvedValue(dashboard)
     renderPage('/learner-success?cohorte=Dev%20Web%20-%20Dakar%202025&risque=rouge&tri=absences')
 
-    await screen.findByText('Moussa Ndiaye')
+    await screen.findAllByText('Moussa Ndiaye')
     expect(screen.getByLabelText('Cohorte')).toHaveValue('Dev Web - Dakar 2025')
     expect(screen.getByLabelText('Risque')).toHaveValue('rouge')
     expect(screen.getByLabelText('Trier par')).toHaveValue('absences')
@@ -147,7 +183,7 @@ describe('LearnerSuccessPage', () => {
     getCohorts.mockResolvedValue(['Dev Web - Dakar 2025'])
     getLearnersByCohort.mockResolvedValue(dashboard)
     renderPage()
-    await screen.findByText('Moussa Ndiaye')
+    await screen.findAllByText('Moussa Ndiaye')
 
     fireEvent.change(screen.getByLabelText('Risque'), { target: { value: 'orange' } })
     expect(screen.getByTestId('location')).toHaveTextContent('?risque=orange')
@@ -163,7 +199,7 @@ describe('LearnerSuccessPage', () => {
     getCohorts.mockResolvedValue(['Dev Web - Dakar 2025'])
     renderPage('/learner-success?cohorte=Inconnue&risque=vert&tri=autre')
 
-    await screen.findByText('Moussa Ndiaye')
+    await screen.findAllByText('Moussa Ndiaye')
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/learner-success'))
     expect(screen.getByLabelText('Cohorte')).toHaveValue('')
     expect(screen.getByLabelText('Risque')).toHaveValue('all')
@@ -176,7 +212,7 @@ describe('LearnerSuccessPage', () => {
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     renderPage({ pathname: '/learner-success', state: { scrollY: 480 } })
 
-    await screen.findByText('Moussa Ndiaye')
+    await screen.findAllByText('Moussa Ndiaye')
     await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 480, behavior: 'auto' }))
   })
 
@@ -184,7 +220,7 @@ describe('LearnerSuccessPage', () => {
     getLearners.mockResolvedValue({ ...dashboard, learners: [{ ...dashboard.learners[1], riskLevel: 'orange' }] })
     getCohorts.mockResolvedValue([])
     renderPage()
-    await screen.findByText('Orange')
+    await screen.findAllByText('Orange')
     fireEvent.change(screen.getByLabelText('Risque'), { target: { value: 'rouge' } })
     expect(await screen.findByText('Aucun apprenant ne correspond aux filtres sélectionnés.')).toBeInTheDocument()
   })
@@ -195,10 +231,10 @@ describe('LearnerSuccessPage', () => {
     getCohorts.mockResolvedValue(['Dev Web - Dakar 2025'])
     getLearnersByCohort.mockResolvedValue(cohortDashboard)
     renderPage()
-    await screen.findByText('Moussa Ndiaye')
+    await screen.findAllByText('Moussa Ndiaye')
     await screen.findByRole('option', { name: 'Dev Web - Dakar 2025' })
     fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: 'Dev Web - Dakar 2025' } })
-    expect(await screen.findByText('Fatou Diop')).toBeInTheDocument()
+    expect((await screen.findAllByText('Fatou Diop'))[0]).toBeInTheDocument()
     expect(screen.queryByText('Moussa Ndiaye')).not.toBeInTheDocument()
     expect(screen.getAllByText('2', { selector: '.summary-card strong' })).toHaveLength(2)
     expect(document.querySelector('.summary-card--red')).toHaveTextContent('Risque élevé2')
@@ -212,12 +248,12 @@ describe('LearnerSuccessPage', () => {
     getCohorts.mockResolvedValue(['Dev Web - Dakar 2025'])
     getLearnersByCohort.mockResolvedValue({ ...dashboard, learners: [] })
     renderPage()
-    await screen.findByText('Moussa Ndiaye')
+    await screen.findAllByText('Moussa Ndiaye')
     await screen.findByRole('option', { name: 'Dev Web - Dakar 2025' })
     fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: 'Dev Web - Dakar 2025' } })
     await screen.findByText('Aucun apprenant à prioriser')
     fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: '' } })
-    await screen.findByText('Moussa Ndiaye')
+    await screen.findAllByText('Moussa Ndiaye')
     await screen.findByRole('option', { name: 'Dev Web - Dakar 2025' })
     expect(getLearners).toHaveBeenCalledTimes(2)
   })
@@ -234,9 +270,9 @@ describe('LearnerSuccessPage', () => {
       ],
     })
     renderPage()
-    await screen.findByText('Moussa Ndiaye')
+    await screen.findAllByText('Moussa Ndiaye')
     fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: 'Dev Web - Dakar 2025' } })
-    await screen.findByText('Rouge peu absent')
+    await screen.findAllByText('Rouge peu absent')
     fireEvent.change(screen.getByLabelText('Risque'), { target: { value: 'rouge' } })
     fireEvent.change(screen.getByLabelText('Trier par'), { target: { value: 'absences' } })
     expect([...document.querySelectorAll('.learner-card h3')].map(({ textContent }) => textContent)).toEqual(['Rouge très absent', 'Rouge peu absent'])
@@ -247,7 +283,7 @@ describe('LearnerSuccessPage', () => {
     getLearners.mockResolvedValue(dashboard)
     getCohorts.mockRejectedValue(new Error('offline'))
     renderPage()
-    expect(await screen.findByText('Moussa Ndiaye')).toBeInTheDocument()
+    expect((await screen.findAllByText('Moussa Ndiaye'))[0]).toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent('Impossible de charger les cohortes')
   })
 
@@ -256,12 +292,12 @@ describe('LearnerSuccessPage', () => {
     getCohorts.mockResolvedValue(['Dev Web - Dakar 2025'])
     getLearnersByCohort.mockRejectedValue({ status: 404 })
     renderPage()
-    await screen.findByText('Moussa Ndiaye')
+    await screen.findAllByText('Moussa Ndiaye')
     await screen.findByRole('option', { name: 'Dev Web - Dakar 2025' })
     fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: 'Dev Web - Dakar 2025' } })
     expect(await screen.findByText('Cette cohorte n’est plus disponible ou son suivi ne peut pas être chargé. Vous pouvez revenir à toutes les cohortes.')).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: '' } })
-    expect(await screen.findByText('Moussa Ndiaye')).toBeInTheDocument()
+    expect((await screen.findAllByText('Moussa Ndiaye'))[0]).toBeInTheDocument()
   })
   // --- Restriction par mentor : mono-cohorte, multi-cohortes, acces refuse ---
 
@@ -269,7 +305,7 @@ describe('LearnerSuccessPage', () => {
     getLearners.mockResolvedValue(dashboard)
     getCohorts.mockResolvedValue(['Dev Web - Dakar 2025'])
     renderPage()
-    await screen.findByText('Moussa Ndiaye')
+    await screen.findAllByText('Moussa Ndiaye')
     await screen.findByRole('option', { name: 'Dev Web - Dakar 2025' })
     expect([...screen.getByLabelText('Cohorte').options].map(({ textContent }) => textContent))
       .toEqual(['Toutes les cohortes', 'Dev Web - Dakar 2025'])
@@ -283,16 +319,16 @@ describe('LearnerSuccessPage', () => {
       .mockResolvedValueOnce({ ...dashboard, summary: { red: 1, orange: 0, total: 1 }, learners: [dashboard.learners[0]] })
       .mockResolvedValueOnce({ ...dashboard, summary: { red: 0, orange: 1, total: 1 }, learners: [dashboard.learners[1]] })
     renderPage()
-    await screen.findByText('Moussa Ndiaye')
+    await screen.findAllByText('Moussa Ndiaye')
     await screen.findByRole('option', { name: 'Dev Web - En ligne 2025' })
     expect([...screen.getByLabelText('Cohorte').options]).toHaveLength(3)
 
     fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: 'Dev Web - Dakar 2025' } })
     await waitFor(() => expect(screen.queryByText('Awa Fall')).not.toBeInTheDocument())
-    expect(screen.getByText('Moussa Ndiaye')).toBeInTheDocument()
+    expect(screen.getAllByText('Moussa Ndiaye')[0]).toBeInTheDocument()
 
     fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: 'Dev Web - En ligne 2025' } })
-    await screen.findByText('Awa Fall')
+    await screen.findAllByText('Awa Fall')
     expect(screen.queryByText('Moussa Ndiaye')).not.toBeInTheDocument()
     expect(getLearnersByCohort.mock.calls.map(([cohorte]) => cohorte))
       .toEqual(['Dev Web - Dakar 2025', 'Dev Web - En ligne 2025'])
@@ -303,7 +339,7 @@ describe('LearnerSuccessPage', () => {
     getCohorts.mockResolvedValue(['Dev Web - Dakar 2025'])
     getLearnersByCohort.mockRejectedValue({ status: 403, detail: "La cohorte 'Data Analyse - Dakar 2025' n'est pas attribuée au mentor papa.malick" })
     renderPage()
-    await screen.findByText('Moussa Ndiaye')
+    await screen.findAllByText('Moussa Ndiaye')
     await screen.findByRole('option', { name: 'Dev Web - Dakar 2025' })
 
     fireEvent.change(screen.getByLabelText('Cohorte'), { target: { value: 'Dev Web - Dakar 2025' } })
@@ -311,7 +347,7 @@ describe('LearnerSuccessPage', () => {
     expect(screen.queryByText('Moussa Ndiaye')).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Revenir à toutes les cohortes' }))
-    expect(await screen.findByText('Moussa Ndiaye')).toBeInTheDocument()
+    expect((await screen.findAllByText('Moussa Ndiaye'))[0]).toBeInTheDocument()
     expect(screen.getByLabelText('Cohorte')).toHaveValue('')
   })
 })
