@@ -11,6 +11,10 @@ import PriorityActionCenter from '../components/learner-success/PriorityActionCe
 import { getAlerts, getCohorts, getLearners, getLearnersByCohort } from '../services/learnerSuccessApi'
 import { filterLearnersByRisk, sortLearners } from '../utils/learnerPriority'
 
+function formatDate(date) {
+  return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
+}
+
 export default function LearnerSuccessPage() {
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -121,7 +125,7 @@ export default function LearnerSuccessPage() {
           </section>
           <LearnerFilters cohorts={cohorts} cohort={selectedCohort} risk={selectedRisk} sort={selectedSort} onCohortChange={handleCohortChange} onRiskChange={(risk) => updateSearchParam('risque', { all: 'tous', rouge: 'rouge', orange: 'orange' }[risk], 'tous')} onSortChange={(sort) => updateSearchParam('tri', { priority: 'priorite', inactivity: 'inactivite', absences: 'absences', progress: 'progression' }[sort], 'priorite')} />
           <section className="priority-list" aria-labelledby="priority-list-title">
-            <div className="section-heading"><div><h2 id="priority-list-title">Tous les apprenants nécessitant votre attention</h2><p>{priorityLearners.length} apprenant{priorityLearners.length > 1 ? 's' : ''} affiché{priorityLearners.length > 1 ? 's' : ''} sur {dashboard.summary.total} suivis.</p></div>{dashboard.dateReference && <span className="reference-date">Données au {dashboard.dateReference}</span>}</div>
+            <div className="section-heading"><div><h2 id="priority-list-title">Tous les apprenants nécessitant votre attention</h2><p>{priorityLearners.length} apprenant{priorityLearners.length > 1 ? 's' : ''} affiché{priorityLearners.length > 1 ? 's' : ''} sur {dashboard.summary.total} suivis.</p></div>{dashboard.dateReference && <span className="reference-date">Données au {formatDate(dashboard.dateReference)}</span>}</div>
             {priorityLearners.length === 0 ? <EmptyState title="Aucun apprenant à prioriser" description={dashboard.learners.some((learner) => learner.riskLevel === 'rouge' || learner.riskLevel === 'orange') ? 'Aucun apprenant ne correspond aux filtres sélectionnés.' : 'Aucun apprenant ne nécessite une attention particulière pour le moment.'} /> : <LearnerList learners={priorityLearners} detailState={{ from: { pathname: '/learner-success', search: location.search }, scrollY: window.scrollY }} />}
           </section>
       </>}
