@@ -19,6 +19,10 @@ script le dit avant d'ecrire.
     # Mot de passe oublie : on en remet un
     python -m outils.creer_mentor --reinitialiser fatou.sarr
 
+    # Adresse de notification d'un mentor existant (vide = la retirer)
+    python -m outils.creer_mentor --changer-email fatou.sarr \\
+                           --email fatou.sarr@xarala.sn
+
 `--generer` tire un mot de passe au hasard et l'affiche une seule fois. C'est
 le mode conseille : rien ne reste dans l'historique du terminal, contrairement
 a `--mot-de-passe`. L'un des deux est obligatoire des que le script recoit des
@@ -191,6 +195,26 @@ def creer(arguments, mentors) -> None:
     _afficher_mot_de_passe(mot_de_passe, genere)
 
 
+def changer_email(arguments, mentors) -> None:
+    """Renseigne l'adresse d'un mentor deja cree.
+
+    Utile apres coup : les mentors importes avant l'arrivee des notifications
+    n'ont pas d'adresse, et sans elle le scan ne leur prepare aucun mail.
+    """
+    identifiant = arguments.changer_email
+    email = arguments.email
+    if email is None:
+        email = _demander(
+            "Adresse e-mail (vide = retirer l'adresse)", "l'e-mail"
+        )
+
+    mentor = mentors.changer_email(identifiant, email)
+
+    print(f"\nAdresse mise a jour dans {_stockage()}")
+    print(f"  identifiant : {mentor.mentor_id}")
+    print(f"  e-mail      : {mentor.email or '(aucun, pas de notification)'}")
+
+
 def reinitialiser(arguments, mentors) -> None:
     identifiant = arguments.reinitialiser
     mot_de_passe, genere = _resoudre_mot_de_passe(arguments)
@@ -246,13 +270,22 @@ def main() -> None:
         metavar="IDENTIFIANT",
         help="ne cree rien : remplace le mot de passe d'un mentor existant",
     )
+    parseur.add_argument(
+        "--changer-email",
+        dest="changer_email",
+        metavar="IDENTIFIANT",
+        help="ne cree rien : renseigne l'adresse de notification d'un mentor "
+        "existant. La valeur vient de --email ; vide, elle retire l'adresse.",
+    )
     arguments = parseur.parse_args()
 
     mentors = depot()
     print(f"Stockage : {_stockage()}\n")
 
     try:
-        if arguments.reinitialiser:
+        if arguments.changer_email:
+            changer_email(arguments, mentors)
+        elif arguments.reinitialiser:
             reinitialiser(arguments, mentors)
         else:
             creer(arguments, mentors)

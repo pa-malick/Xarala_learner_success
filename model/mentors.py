@@ -72,7 +72,25 @@ class MentorDejaExistant(Exception):
 
 
 class SaisieInvalide(ValueError):
-    """Identifiant mal forme, nom vide ou mot de passe trop court."""
+    """Identifiant mal forme, nom vide, mot de passe trop court, adresse invalide."""
+
+
+# Verification volontairement minimale : un arobase entoure de texte, sans
+# espace. Valider une adresse plus finement rejette des adresses valides, et la
+# seule preuve qu'une adresse existe reste le mail qui arrive.
+MOTIF_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def valider_email(email: str) -> str:
+    """Adresse nettoyee, ou leve. Une chaine vide retire l'adresse."""
+    email = (email or "").strip()
+    if not email:
+        return ""
+    if not MOTIF_EMAIL.match(email):
+        raise SaisieInvalide(
+            f"Adresse invalide : '{email}'. Attendu : nom@domaine.tld"
+        )
+    return email
 
 
 def valider_saisie(mentor_id: str, nom: str, mot_de_passe: str) -> None:
@@ -221,6 +239,21 @@ class MentorRepository:
             }
             df = self._df().copy()
             self._ecrire(pd.concat([df, pd.DataFrame([ligne])], ignore_index=True))
+
+        return self.obtenir(mentor_id)
+
+    def changer_email(self, mentor_id: str, email: str) -> Mentor:
+        """Renseigne ou retire l'adresse de notification d'un mentor existant."""
+        email = valider_email(email)
+
+        with _verrou:
+            if self.obtenir(mentor_id) is None:
+                raise MentorIntrouvable(mentor_id)
+
+            df = self._df().copy()
+            cible = df["mentor_id"].str.casefold() == mentor_id.casefold()
+            df.loc[cible, COLONNE_EMAIL] = email
+            self._ecrire(df)
 
         return self.obtenir(mentor_id)
 

@@ -504,3 +504,34 @@ def test_apprenant_inconnu_reste_un_404(client_anonyme: TestClient):
     """Un identifiant qui n'existe nulle part reste un 404, pas un 403."""
     reponse = client_anonyme.get("/apprenants/APP999", headers=MULTI)
     assert reponse.status_code == 404
+
+
+# --- Adresse de notification -------------------------------------------------
+
+
+def test_renseigner_l_adresse_d_un_mentor(mentors: MentorRepository):
+    """Cas des mentors importes avant l'arrivee des notifications."""
+    assert mentors.obtenir("sans.mot.de.passe").email is None
+
+    mentor = mentors.changer_email("sans.mot.de.passe", " sans.mdp@xarala.example ")
+
+    assert mentor.email == "sans.mdp@xarala.example", "l'adresse est nettoyee"
+    assert mentors.obtenir("sans.mot.de.passe").email == "sans.mdp@xarala.example"
+
+
+def test_une_adresse_vide_retire_la_notification(mentors: MentorRepository):
+    mentors.changer_email("papa.malick", "")
+
+    assert mentors.obtenir("papa.malick").email is None
+
+
+def test_une_adresse_mal_formee_est_refusee(mentors: MentorRepository):
+    with pytest.raises(SaisieInvalide):
+        mentors.changer_email("papa.malick", "pas-une-adresse")
+
+    assert mentors.obtenir("papa.malick").email == "papa.malick@xarala.example"
+
+
+def test_changer_l_adresse_d_un_inconnu(mentors: MentorRepository):
+    with pytest.raises(MentorIntrouvable):
+        mentors.changer_email("fantome", "fantome@xarala.example")

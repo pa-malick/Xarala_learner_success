@@ -23,6 +23,16 @@ CHEMIN_SCHEMA = Path(__file__).resolve().parent / "schema.sql"
 
 _pool = None
 
+# Raison pour laquelle la base a ete ecartee au demarrage, ou None. Une base
+# configuree mais injoignable (base gratuite expiree, mot de passe change) ne
+# doit pas empecher l'API de demarrer : elle bascule sur les fichiers.
+_desactivee: str | None = None
+
+# Delai accorde a la premiere connexion. Assez long pour une base qui se
+# reveille (Neon met quelques secondes), assez court pour que l'API demarre
+# quand meme avant que l'hebergeur ne la declare en echec.
+DELAI_CONNEXION_SECONDES = 15
+
 
 class BaseIndisponible(RuntimeError):
     """La base est configuree mais injoignable, ou le pilote est absent."""
@@ -40,8 +50,26 @@ def url() -> str | None:
 
 
 def est_configuree() -> bool:
-    """True quand DATABASE_URL est renseignee : la base doit alors etre utilisee."""
-    return url() is not None
+    """True quand la base doit etre utilisee : DATABASE_URL renseignee, et la
+    base n'a pas ete ecartee au demarrage parce qu'injoignable."""
+    return url() is not None and _desactivee is None
+
+
+def desactiver(raison: str) -> None:
+    """Ecarte la base pour la duree du processus : l'API lira les fichiers."""
+    global _desactivee
+    _desactivee = raison
+    fermer_pool()
+
+
+def reactiver() -> None:
+    """Annule `desactiver`. Sert aux tests, et a rien d'autre."""
+    global _desactivee
+    _desactivee = None
+
+
+def raison_desactivation() -> str | None:
+    return _desactivee
 
 
 # Une URL PostgreSQL commence par l'un de ces deux schemas. Tout le reste est
@@ -95,9 +123,21 @@ def _pool_psycopg():
             "`pip install \"psycopg[binary,pool]\"`."
         ) from erreur
 
-    # `open=True` etablit la premiere connexion tout de suite : mieux vaut
-    # echouer au demarrage, avec un message clair, qu'a la premiere requete.
-    _pool = ConnectionPool(adresse, min_size=1, max_size=5, open=True)
+    from psycopg_pool import PoolTimeout
+
+    # `open=True` puis `wait()` etablissent la premiere connexion tout de
+    # suite : mieux vaut echouer au demarrage, vite et avec un message clair,
+    # qu'a la premiere requete apres 30 secondes d'attente.
+    pool = ConnectionPool(adresse, min_size=1, max_size=5, open=True)
+    try:
+        pool.wait(timeout=DELAI_CONNEXION_SECONDES)
+    except PoolTimeout as erreur:
+        pool.close()
+        raise BaseIndisponible(
+            f"Base injoignable apres {DELAI_CONNEXION_SECONDES} s "
+            "(base expiree, hote ou mot de passe errone ?)"
+        ) from erreur
+    _pool = pool
     return _pool
 
 

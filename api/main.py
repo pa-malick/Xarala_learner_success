@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import os
 import secrets
+import threading
 import warnings
 from contextlib import asynccontextmanager
+from datetime import date, timedelta
 from typing import Annotated, Any
 
 from fastapi import (
@@ -110,13 +112,6 @@ def _amorcer_base_si_vide() -> None:
     le cas, laissait une faute de frappe dans le tableau de bord produire une
     base entierement rouge -- sans message, sans erreur, sans rien.
     """
-    import tempfile
-
-    # `Path` designe ici le parametre d'URL de FastAPI, importe plus haut :
-    # le chemin de fichier voyage donc sous un autre nom.
-    from pathlib import Path as Chemin
-
-    from data import generate_dataset, generate_historique
     from db import importer
 
     if os.environ.get(VARIABLE_REAMORCAGE) == "1":
@@ -134,6 +129,22 @@ def _amorcer_base_si_vide() -> None:
     elif not importer.base_vide():
         return
 
+    _charger_dataset_du_jour()
+    if _mode_demo():
+        _prendre_repere_demo()
+
+
+def _charger_dataset_du_jour() -> None:
+    """Genere un dataset date du jour et le charge dans la base."""
+    import tempfile
+
+    # `Path` designe ici le parametre d'URL de FastAPI, importe plus haut :
+    # le chemin de fichier voyage donc sous un autre nom.
+    from pathlib import Path as Chemin
+
+    from data import generate_dataset, generate_historique
+    from db import importer
+
     with tempfile.TemporaryDirectory() as dossier:
         chemin_apprenants = Chemin(dossier) / "apprenants.csv"
         chemin_historique = Chemin(dossier) / "historique.csv"
@@ -150,14 +161,99 @@ def _amorcer_base_si_vide() -> None:
         )
 
 
+# --- Mode demo ---------------------------------------------------------------
+#
+# Une demonstration publique doit montrer la meme chose dans trois mois
+# qu'aujourd'hui. Or un dataset synthetique vieillit : sans nouvelle activite,
+# tout le monde passe au rouge pour inactivite en une semaine. En mode demo, la
+# base est donc rechargee avec un dataset du jour des que le jour change -- et
+# les saisies des visiteurs repartent avec, ce qui est le comportement attendu
+# d'une demo ouverte a tous.
+
+VARIABLE_MODE_DEMO = "LEARNER_SUCCESS_MODE_DEMO"
+
+# Ecart entre le repere des alertes et aujourd'hui. Sans repere, le premier
+# passage se tait (voir model/alertes.py) et la demo n'aurait jamais d'alerte
+# a montrer. Rejouer le scoring trois jours plus tot donne de vraies
+# degradations, calculees par le moteur, pas inventees.
+DECALAGE_REPERE_DEMO = timedelta(days=3)
+
+_verrou_demo = threading.Lock()
+
+
+def _mode_demo() -> bool:
+    return os.environ.get(VARIABLE_MODE_DEMO) == "1"
+
+
+def _prendre_repere_demo() -> None:
+    """Memorise les scores tels qu'ils etaient quelques jours plus tot."""
+    from db.repositories import AlerteRepositoryPG, ApprenantRepositoryPG
+
+    moteur_alertes.scanner(
+        ApprenantRepositoryPG(reference=date.today() - DECALAGE_REPERE_DEMO),
+        AlerteRepositoryPG(),
+    )
+
+
+def _rafraichir_demo_si_perime() -> bool:
+    """Recharge la base de demo si ses donnees ne datent pas du jour.
+
+    Appele au demarrage et aux points d'entree d'une journee (liste des
+    apprenants, alertes, scan planifie) : une instance qui tourne plusieurs
+    jours sans redemarrer se rafraichit quand meme. Le verrou evite que deux
+    requetes simultanees vident en meme temps la base.
+    """
+    if not (_mode_demo() and _en_base()):
+        return False
+
+    from db import importer
+
+    if importer.date_des_donnees() == date.today():
+        return False
+    with _verrou_demo:
+        if importer.date_des_donnees() == date.today():
+            return False
+        base_de_donnees.vider()
+        _charger_dataset_du_jour()
+        _prendre_repere_demo()
+        return True
+
+
+def _rafraichir_demo_sans_echec() -> None:
+    """Comme `_rafraichir_demo_si_perime`, sans jamais casser une lecture."""
+    try:
+        _rafraichir_demo_si_perime()
+    except Exception as erreur:  # pragma: no cover - filet de securite
+        warnings.warn(
+            f"Rafraichissement de la demo interrompu : {erreur}",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+
+
 @asynccontextmanager
 async def cycle_de_vie(app: FastAPI):
     if base_de_donnees.est_configuree():
-        # Le schema est idempotent : l'appliquer au demarrage evite une etape
-        # de migration manuelle a chaque deploiement.
-        base_de_donnees.creer_schema()
-        _amorcer_base_si_vide()
-    elif os.environ.get("LEARNER_SUCCESS_REGENERER_AU_DEMARRAGE") == "1":
+        try:
+            # Le schema est idempotent : l'appliquer au demarrage evite une
+            # etape de migration manuelle a chaque deploiement.
+            base_de_donnees.creer_schema()
+            _amorcer_base_si_vide()
+            _rafraichir_demo_si_perime()
+        except Exception as erreur:
+            # Une base injoignable ne doit pas faire tomber l'API : c'est
+            # exactement ce qui s'est produit a l'expiration de la base
+            # gratuite, l'API ne demarrait plus du tout. On bascule sur les
+            # fichiers, et on le dit.
+            base_de_donnees.desactiver(str(erreur))
+            warnings.warn(
+                f"Base de donnees ecartee, repli sur les fichiers : {erreur}",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+    if not base_de_donnees.est_configuree() and (
+        os.environ.get("LEARNER_SUCCESS_REGENERER_AU_DEMARRAGE") == "1"
+    ):
         # Sans base, les dates du dataset vieillissent et tout le monde finit
         # en rouge : on regenere. En base, les donnees sont reelles.
         _regenerer_datasets()
@@ -183,6 +279,9 @@ async def cycle_de_vie(app: FastAPI):
             stacklevel=2,
         )
     yield
+    # Rendre les connexions a l'arret plutot que de laisser le ramasse-miettes
+    # s'en charger, trop tard, pendant la fermeture de l'interpreteur.
+    base_de_donnees.fermer_pool()
 
 
 app = FastAPI(
@@ -419,9 +518,20 @@ def mentor_courant(mentor: Connecte) -> MentorOut:
 
 @app.get("/", tags=["meta"], summary="Informations sur l'API")
 def racine() -> dict:
+    # `stockage` permet de verifier de l'exterieur, sans jeton, que le
+    # deploiement tourne bien sur la base et pas sur le repli fichiers. La
+    # raison d'un repli reste dans les logs : elle peut contenir un nom d'hote.
+    if base_de_donnees.est_configuree():
+        stockage = "postgresql"
+    elif base_de_donnees.raison_desactivation() is not None:
+        stockage = "fichiers (repli : base injoignable)"
+    else:
+        stockage = "fichiers"
     return {
         "service": "Learner Success",
         "version": app.version,
+        "stockage": stockage,
+        "mode_demo": _mode_demo(),
         "endpoints": [
             "/auth/login",
             "/auth/moi",
@@ -464,6 +574,7 @@ def lister_apprenants(
     moment ou les donnees sont de toute facon relues, et cela garantit que les
     alertes sont a jour meme si le scan planifie n'a pas tourne.
     """
+    _rafraichir_demo_sans_echec()
     _detecter(repo, alertes, suivi)
     apprenants = repo.lister(score=score, cohortes=mentor.cohortes)
     return ListeApprenantsOut(
@@ -896,6 +1007,7 @@ def lister_alertes(
     que sur la liste des apprenants, et il porte ici sur la cohorte figee dans
     l'alerte au moment du signalement.
     """
+    _rafraichir_demo_sans_echec()
     _detecter(repo, alertes, suivi)
     trouvees = alertes.lister(
         cohortes=mentor.cohortes, ouvertes_seulement=ouvertes_seulement
@@ -934,6 +1046,7 @@ def declencher_scan(
     chaque consultation enverrait un message a chaque ouverture du tableau de
     bord ; ici, une passe par jour donne un mail par jour, au plus.
     """
+    _rafraichir_demo_si_perime()
     rapport = moteur_alertes.scanner(repo, alertes, suivi)
     envois = notifications.notifier(rapport, mentors)
     return RapportScanOut(

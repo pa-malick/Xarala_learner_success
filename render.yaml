@@ -1,15 +1,16 @@
-# Deploiement de l'API Learner Success sur Render.
+# Deploiement de Learner Success sur Render : l'API et le front.
 #
-# Avec la base PostgreSQL ci-dessous, les interventions et les situations
-# temporaires survivent au redemarrage du service. Sans elle (variable
-# DATABASE_URL absente), l'API retombe sur les CSV et les fichiers JSON, dont
-# le contenu est perdu a chaque redemarrage : c'est le mode degrade, pas le
-# mode normal.
+# La base PostgreSQL est hebergee chez Neon (plan gratuit, sans expiration),
+# et non chez Render, dont la base gratuite expire au bout de 30 jours : c'est
+# ce qui avait mis la demonstration hors ligne en septembre 2026. Son adresse
+# se saisit a la main dans le tableau de bord (DATABASE_URL, `sync: false`).
+#
+# Si la base est injoignable, l'API demarre quand meme et retombe sur les CSV
+# et les fichiers JSON ; `GET /` l'indique dans le champ `stockage`.
 #
 # Le premier demarrage cree le schema puis charge un dataset genere du jour :
 # le plan gratuit n'offre pas de shell, l'amorcage se fait donc dans
-# l'application. Les demarrages suivants trouvent la base peuplee et n'y
-# touchent pas.
+# l'application.
 #
 # Pour recharger une base partie avec de mauvaises donnees, ajouter
 # temporairement LEARNER_SUCCESS_REAMORCER=1, redemarrer, puis retirer la
@@ -21,7 +22,7 @@ services:
     runtime: python
     plan: free
     region: frankfurt
-    branch: dev-clean
+    branch: main
 
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT
@@ -37,6 +38,12 @@ services:
       # l'amorcage de la base genere toujours un dataset du jour, sans
       # dependre d'aucune variable.
       - key: LEARNER_SUCCESS_REGENERER_AU_DEMARRAGE
+        value: "1"
+      # Demonstration publique : la base est rechargee avec un dataset du jour
+      # des que le jour change, pour que les scores ne vieillissent jamais.
+      # Les saisies des visiteurs sont effacees a chaque rechargement. A
+      # retirer le jour ou l'outil sert avec de vraies donnees.
+      - key: LEARNER_SUCCESS_MODE_DEMO
         value: "1"
       # Secret de signature des jetons mentor. Genere par Render, jamais
       # versionne : sans lui, l API retombe sur le secret de developpement,
@@ -78,12 +85,11 @@ services:
       # d'hote, sans le schema, et le lien doit etre cliquable tel quel.
       - key: LEARNER_SUCCESS_URL_APP
         sync: false
-      # Fournie par la base declaree plus bas. La retirer fait basculer l'API
-      # en lecture CSV, sans autre changement.
+      # URL de connexion Neon (onglet Connection Details, chaine
+      # `postgresql://...?sslmode=require`). Saisie dans le tableau de bord,
+      # jamais versionnee. La retirer fait basculer l'API en lecture CSV.
       - key: DATABASE_URL
-        fromDatabase:
-          name: learner-success-db
-          property: connectionString
+        sync: false
 
   # Le front React, servi en fichiers statiques. Il vit sur une autre origine
   # que l'API : c'est pourquoi le CORS est ouvert cote API et pourquoi l'adresse
@@ -92,7 +98,7 @@ services:
   - type: web
     name: learner-success-front
     runtime: static
-    branch: dev-clean
+    branch: main
     rootDir: frontend
 
     # Render ne fournit que le nom d'hote du service API, sans le schema : on
@@ -113,12 +119,3 @@ services:
           name: learner-success-api
           type: web
           property: host
-
-databases:
-  - name: learner-success-db
-    plan: free
-    region: frankfurt
-    databaseName: learner_success
-    user: learner_success
-    # Rappel du plan gratuit : la base expire au bout de 30 jours. C'est
-    # precisement pourquoi le repli CSV reste en place.

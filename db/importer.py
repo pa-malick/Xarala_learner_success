@@ -455,6 +455,17 @@ def importer_tout(
     }
 
 
+def date_des_donnees():
+    """Dernier jour couvert par les donnees chargees, ou None si la base est vide.
+
+    Sert au mode demo : un jeu de donnees dont le dernier jour n'est pas
+    aujourd'hui a vieilli, et doit etre recharge.
+    """
+    with base.curseur() as cur:
+        cur.execute("SELECT MAX(date) AS jour FROM seance")
+        return cur.fetchone()["jour"]
+
+
 def base_vide() -> bool:
     """True tant qu'aucun apprenant n'a ete charge."""
     with base.curseur() as cur:

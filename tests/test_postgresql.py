@@ -604,6 +604,25 @@ def test_cloturer_sans_situation_ouverte(suivi):
         suivi.cloturer_situation("APP001")
 
 
+def test_renseigner_l_adresse_d_un_mentor_en_base(mentors):
+    """Ce qui debloque les notifications sur une base deja remplie."""
+    mentor = mentors.changer_email("papa.malick", "papa.malick@xarala.example")
+
+    assert mentor.email == "papa.malick@xarala.example"
+    assert mentors.obtenir("papa.malick").email == "papa.malick@xarala.example"
+
+
+def test_retirer_l_adresse_en_base(mentors):
+    mentors.changer_email("papa.malick", "papa.malick@xarala.example")
+
+    assert mentors.changer_email("papa.malick", "").email is None
+
+
+def test_changer_l_adresse_d_un_inconnu_en_base(mentors):
+    with pytest.raises(MentorIntrouvable):
+        mentors.changer_email("fantome", "fantome@xarala.example")
+
+
 # --- Alertes automatiques ----------------------------------------------------
 
 

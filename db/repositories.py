@@ -28,6 +28,7 @@ from model.mentors import (
     MentorDejaExistant,
     MentorIntrouvable,
     SaisieInvalide,
+    valider_email,
     valider_saisie,
 )
 from model.repository import repartition, scorer
@@ -315,6 +316,31 @@ class MentorRepositoryPG:
                     """,
                     (interne, nom_cohorte.casefold()),
                 )
+
+        return self.obtenir(mentor_id)
+
+    def changer_email(self, mentor_id: str, email: str) -> Mentor:
+        """Renseigne ou retire l'adresse de notification d'un mentor existant.
+
+        L'adresse vit sur `utilisateur`, partagee avec les apprenants : on ne
+        touche que la ligne du mentor vise, jamais la table entiere.
+        """
+        email = valider_email(email)
+
+        with base.curseur() as cur:
+            cur.execute(
+                """
+                UPDATE utilisateur u
+                   SET email = %s
+                  FROM mentor m
+                 WHERE m.utilisateur_id = u.id
+                   AND LOWER(u.identifiant) = %s
+                RETURNING u.identifiant
+                """,
+                (email or None, mentor_id.casefold()),
+            )
+            if cur.fetchone() is None:
+                raise MentorIntrouvable(mentor_id)
 
         return self.obtenir(mentor_id)
 
