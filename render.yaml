@@ -96,7 +96,7 @@ services:
         sync: false
 
   # Le front React, servi en fichiers statiques. Il vit sur une autre origine
-  # que l'API : c'est pourquoi le CORS est ouvert cote API et pourquoi l'adresse
+  # que l'API : c'est pourquoi l'API l'autorise en CORS et pourquoi l'adresse
   # de l'API doit lui etre donnee au moment du build (Vite fige les variables
   # dans le bundle, il n'y a plus rien a configurer ensuite).
   - type: web
