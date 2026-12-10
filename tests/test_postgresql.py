@@ -16,13 +16,14 @@ avec lui.
 from __future__ import annotations
 
 import os
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 import pandas as pd
 import pytest
 
 from model import historique as historique_module
 from model import loader
+from model.alertes import AucuneAlerteOuverte, MotifCloture, scanner
 from model.auth import hacher
 from model.mentors import (
     IdentifiantsInvalides,
@@ -30,7 +31,6 @@ from model.mentors import (
     MentorIntrouvable,
     SaisieInvalide,
 )
-from model.alertes import AucuneAlerteOuverte, MotifCloture, scanner
 from model.scoring import Score
 from model.suivi import (
     AucuneSituationOuverte,
@@ -446,7 +446,7 @@ def test_la_connexion_est_enregistree_sur_l_utilisateur(mentors, base_configuree
         )
         derniere = cur.fetchone()["derniere_connexion_le"]
         assert derniere is not None
-        assert datetime.now(timezone.utc) - derniere < timedelta(minutes=5)
+        assert datetime.now(UTC) - derniere < timedelta(minutes=5)
 
 
 # --- Creation de compte ------------------------------------------------------
@@ -550,7 +550,7 @@ def test_l_intervention_survit_a_un_nouveau_depot(suivi):
 
 
 def test_les_interventions_sont_de_la_plus_recente_a_la_plus_ancienne(suivi):
-    ancien = datetime(2025, 6, 1, 10, 0, tzinfo=timezone.utc)
+    ancien = datetime(2025, 6, 1, 10, 0, tzinfo=UTC)
     suivi.enregistrer_intervention(
         "APP001", TypeAction.APPEL, auteur="papa.malick", date_intervention=ancien
     )

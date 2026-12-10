@@ -273,7 +273,7 @@ Le signalement automatique lui-même.
 | `declenchee_le` | TIMESTAMPTZ | NOT NULL · DEFAULT now() |
 | `mise_a_jour_le` | TIMESTAMPTZ | NULL tant que l'alerte n'a pas été aggravée |
 | `cloturee_le` | TIMESTAMPTZ | NULL = alerte à traiter |
-| `motif_cloture` | motif_cloture | `intervention` / `retour_au_vert` |
+| `motif_cloture` | motif_cloture | `intervention` / `retour_au_vert` / `manuelle` |
 | `traitee_par` | INTEGER | FK → `mentor` · NULL si clôture automatique |
 
 Un index partiel `UNIQUE (apprenant_id) WHERE cloturee_le IS NULL` garantit

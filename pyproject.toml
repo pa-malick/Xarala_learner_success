@@ -1,0 +1,25 @@
+[project]
+name = "learner-success"
+version = "0.3.0"
+description = "Detecter le decrochage des apprenants, expliquer pourquoi, prevenir le mentor."
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["frontend"]
+
+[tool.ruff.lint]
+# E/W : style PEP 8, F : erreurs (imports inutiles, noms indefinis),
+# I : ordre des imports, B : bugs probables, UP : syntaxe Python moderne.
+select = ["E", "W", "F", "I", "B", "UP"]
+ignore = [
+    # FastAPI declare ses dependances par des appels dans les valeurs par
+    # defaut (`Depends(...)`, `Query(...)`) : c'est le mecanisme voulu.
+    "B008",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Les tests importent les modules au plus pres de leur usage, pour que chaque
+# test reste lisible seul.
+"tests/*" = ["E402"]

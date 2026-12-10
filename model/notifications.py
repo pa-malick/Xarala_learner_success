@@ -36,9 +36,10 @@ import smtplib
 import ssl
 import urllib.error
 import urllib.request
-from email.message import EmailMessage
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Callable, Sequence
+from email.message import EmailMessage
+from typing import Any
 
 from model.alertes import Alerte, RapportScan
 from model.scoring import Score

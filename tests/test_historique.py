@@ -49,10 +49,10 @@ def test_generation_produit_une_ligne_par_jour_et_par_apprenant():
 def test_historique_coherent_avec_les_agregats():
     """L'historique doit raconter exactement ce que dit apprenants.csv."""
     lignes = generer(APPRENANTS_SOURCE, seed=42, aujourdhui=REFERENCE)
-    app001 = [l for l in lignes if l["apprenant_id"] == "APP001"]
+    app001 = [ligne for ligne in lignes if ligne["apprenant_id"] == "APP001"]
 
-    assert sum(l["connexions"] for l in app001) == 12
-    assert sum(1 for l in app001 if l["present"] == 0) == 2
+    assert sum(ligne["connexions"] for ligne in app001) == 12
+    assert sum(1 for ligne in app001 if ligne["present"] == 0) == 2
     assert app001[-1]["progression"] == 60
 
 
@@ -66,14 +66,14 @@ def test_aucune_connexion_apres_la_derniere_connexion():
 def test_apprenant_inactif_hors_fenetre_n_a_aucune_connexion():
     """Derniere connexion trop ancienne : la fenetre est vide, c'est exact."""
     lignes = generer(APPRENANTS_SOURCE, seed=42, aujourdhui=REFERENCE)
-    app002 = [l for l in lignes if l["apprenant_id"] == "APP002"]
-    assert sum(l["connexions"] for l in app002) == 0
+    app002 = [ligne for ligne in lignes if ligne["apprenant_id"] == "APP002"]
+    assert sum(ligne["connexions"] for ligne in app002) == 0
 
 
 def test_progression_toujours_croissante():
     lignes = generer(APPRENANTS_SOURCE, seed=7, aujourdhui=REFERENCE)
-    app001 = [l for l in lignes if l["apprenant_id"] == "APP001"]
-    progressions = [l["progression"] for l in app001]
+    app001 = [ligne for ligne in lignes if ligne["apprenant_id"] == "APP001"]
+    progressions = [ligne["progression"] for ligne in app001]
     assert progressions == sorted(progressions)
 
 

@@ -356,6 +356,9 @@ def test_traiter_une_alerte_a_la_main(client: TestClient, hier_tout_allait_bien)
     reponse = client.post(f"/alertes/{alerte['alerte_id']}/traiter")
     assert reponse.status_code == 200
     assert reponse.json()["en_cours"] is False
+    # Rien n'a ete enregistre : l'historique ne doit pas compter une
+    # intervention qui n'a pas eu lieu.
+    assert reponse.json()["motif_cloture"] == "manuelle"
 
     # Deuxieme appel : l'alerte est deja fermee.
     assert client.post(f"/alertes/{alerte['alerte_id']}/traiter").status_code == 409

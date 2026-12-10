@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi.testclient import TestClient
 
@@ -116,7 +116,7 @@ def test_reengagement_pas_encore_de_reprise(client: TestClient):
 
 def test_reengagement_compare_a_la_derniere_intervention(client: TestClient):
     """Deux interventions : seule la plus recente sert de pivot."""
-    _intervenir(client, "APP001", datetime(2025, 6, 1, tzinfo=timezone.utc))
+    _intervenir(client, "APP001", datetime(2025, 6, 1, tzinfo=UTC))
     _intervenir(client, "APP001", datetime.combine(PIVOT, datetime.min.time()))
 
     corps = client.get("/apprenants/APP001/reengagement").json()

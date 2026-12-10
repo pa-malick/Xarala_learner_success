@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -28,7 +28,7 @@ def alerte(
         cohorte=cohorte,
         score=score,
         score_precedent=precedent,
-        declenchee_le=datetime(2026, 8, 30, 6, 0, tzinfo=timezone.utc),
+        declenchee_le=datetime(2026, 8, 30, 6, 0, tzinfo=UTC),
         raisons=[
             {
                 "code": "inactivite_prolongee",
@@ -41,7 +41,7 @@ def alerte(
 
 def rapport(ouvertes=(), aggravees=(), premier_passage=False) -> RapportScan:
     return RapportScan(
-        date_scan=datetime(2026, 8, 30, 6, 0, tzinfo=timezone.utc),
+        date_scan=datetime(2026, 8, 30, 6, 0, tzinfo=UTC),
         apprenants_examines=7,
         premier_passage=premier_passage,
         ouvertes=list(ouvertes),
@@ -166,7 +166,11 @@ def test_une_aggravation_est_notifiee_comme_une_nouvelle_alerte(
     mentors: MentorRepository,
 ):
     messages = notifications.preparer(
-        rapport(aggravees=[alerte("APP002", "Rouge Absences", "Cohorte A", precedent=Score.ORANGE)]),
+        rapport(
+            aggravees=[
+                alerte("APP002", "Rouge Absences", "Cohorte A", precedent=Score.ORANGE)
+            ]
+        ),
         mentors,
     )
 

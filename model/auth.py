@@ -15,7 +15,7 @@ ne connait rien de bcrypt ni de JWT.
 from __future__ import annotations
 
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import bcrypt
 import jwt
@@ -113,7 +113,7 @@ def verifier_mot_de_passe(mot_de_passe: str, hachage: str) -> bool:
 
 def creer_jeton(mentor_id: str, duree: timedelta = DUREE_JETON) -> str:
     """Jeton signe portant l'identifiant du mentor et sa date d'expiration."""
-    emis_le = datetime.now(timezone.utc)
+    emis_le = datetime.now(UTC)
     charge = {
         "sub": mentor_id,
         "iat": emis_le,

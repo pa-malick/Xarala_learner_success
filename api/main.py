@@ -33,10 +33,10 @@ from api.schemas import (
     InterventionIn,
     InterventionOut,
     JetonOut,
+    ListeAlertesOut,
     ListeApprenantsCohorteOut,
     ListeApprenantsOut,
     ListeInterventionsOut,
-    ListeAlertesOut,
     ListeMentorsOut,
     MentorOut,
     MessageOut,
@@ -49,15 +49,14 @@ from api.schemas import (
 )
 from db import connexion as base_de_donnees
 from model import alertes as moteur_alertes
-from model import auth
-from model import notifications
+from model import auth, notifications
 from model import reengagement as moteur_reengagement
+from model.alertes import Alerte, AlerteRepository, MotifCloture
 from model.historique import (
     PERIODE_RECENTE_JOURS,
     HistoriqueRepository,
     resumer,
 )
-from model.alertes import Alerte, AlerteRepository, MotifCloture
 from model.mentors import IdentifiantsInvalides, Mentor, MentorRepository
 from model.repository import ApprenantRepository
 from model.scoring import Score
@@ -67,6 +66,7 @@ from model.suivi import (
     SituationTemporaire,
     SuiviRepository,
 )
+
 
 def _regenerer_datasets() -> None:
     """Regenere les datasets synthetiques a partir du jour courant.
@@ -294,7 +294,7 @@ app = FastAPI(
         "Toutes les routes de donnees exigent un jeton obtenu via "
         "POST /auth/login : le mentor connecte ne voit que ses cohortes."
     ),
-    version="0.2.0",
+    version="0.3.0",
 )
 
 # L'API est consommee par un front servi depuis une autre origine (poste de dev
@@ -302,9 +302,22 @@ app = FastAPI(
 # L'authentification passe par un en-tete Authorization, pas par un cookie :
 # `allow_credentials=False` suffit, et le navigateur n'ajoute donc de lui-meme
 # aucune identite aux appels vers cette origine.
+#
+# En ligne, `LEARNER_SUCCESS_ORIGINES` restreint les appels au seul front
+# deploye (liste separee par des virgules). Sans elle -- en local, en test --
+# toutes les origines sont acceptees : le jeton reste de toute facon exige.
+VARIABLE_ORIGINES = "LEARNER_SUCCESS_ORIGINES"
+
+
+def origines_autorisees() -> list[str]:
+    brut = os.environ.get(VARIABLE_ORIGINES, "")
+    origines = [o.strip().rstrip("/") for o in brut.split(",") if o.strip()]
+    return origines or ["*"]
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=origines_autorisees(),
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -386,7 +399,7 @@ def mentor_connecte(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=str(erreur),
             headers={"WWW-Authenticate": "Bearer"},
-        )
+        ) from None
 
     mentor = mentors.obtenir(mentor_id)
     if mentor is None:
@@ -492,7 +505,7 @@ def connexion(mentors: Mentors, identifiants: Annotated[ConnexionIn, Body()]) ->
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Identifiant ou mot de passe incorrect",
             headers={"WWW-Authenticate": "Bearer"},
-        )
+        ) from None
 
     return JetonOut(
         access_token=auth.creer_jeton(mentor.mentor_id),
@@ -617,12 +630,23 @@ def lister_cohortes(repo: Repo, mentor: Connecte) -> CohortesOut:
     "/mentors",
     response_model=ListeMentorsOut,
     tags=["cohortes"],
-    summary="Mentors et cohortes qui leur sont attribuees",
+    summary="Le mentor connecte et ses collegues de cohorte",
 )
 def lister_mentors(mentors: Mentors, mentor: Connecte) -> ListeMentorsOut:
-    tous = mentors.lister()
+    """Mentors qui partagent au moins une cohorte avec le mentor connecte.
+
+    Le cloisonnement vaut aussi pour l'annuaire : un mentor n'a pas a
+    connaitre les comptes ni les cohortes des autres equipes.
+    """
+    miennes = {c.casefold() for c in mentor.cohortes}
+    visibles = [
+        m
+        for m in mentors.lister()
+        if m.mentor_id == mentor.mentor_id
+        or miennes & {c.casefold() for c in m.cohortes}
+    ]
     return ListeMentorsOut(
-        total=len(tous), mentors=[MentorOut(**vars(m)) for m in tous]
+        total=len(visibles), mentors=[MentorOut(**vars(m)) for m in visibles]
     )
 
 
@@ -826,7 +850,7 @@ def ouvrir_situation(
                 f"Une situation temporaire est deja en cours pour "
                 f"{apprenant['apprenant_id']} : cloturez-la avant d'en ouvrir une autre."
             ),
-        )
+        ) from None
 
     return SituationTemporaireOut(**_vers_situation_out(ouverte))
 
@@ -851,7 +875,7 @@ def cloturer_situation(
                 f"Aucune situation temporaire en cours pour "
                 f"{apprenant['apprenant_id']}"
             ),
-        )
+        ) from None
 
     return SituationTemporaireOut(**_vers_situation_out(cloturee))
 
@@ -1105,6 +1129,6 @@ def traiter_alerte(
         )
 
     cloturee = alertes.cloturer(
-        alerte.apprenant_id, MotifCloture.INTERVENTION, par=mentor.mentor_id
+        alerte.apprenant_id, MotifCloture.MANUELLE, par=mentor.mentor_id
     )
     return _vers_alerte_out(cloturee or alerte)

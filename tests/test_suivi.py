@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
-
-from tests.conftest import entete_mentor
 
 from model.suivi import (
     AucuneSituationOuverte,
@@ -15,6 +13,7 @@ from model.suivi import (
     SuiviRepository,
     TypeAction,
 )
+from tests.conftest import entete_mentor
 
 # Le client de test porte deja le jeton de papa.malick : plus rien a passer
 # dans l'URL. Cet en-tete sert aux tests qui changent de mentor.
@@ -25,7 +24,7 @@ AUTRE_MENTOR = entete_mentor("mono.cohorte")
 
 
 def test_enregistrer_horodate_et_attribue(suivi: SuiviRepository):
-    avant = datetime.now(timezone.utc)
+    avant = datetime.now(UTC)
     intervention = suivi.enregistrer_intervention(
         "APP001", TypeAction.APPEL, auteur="papa.malick", note="Injoignable"
     )
@@ -51,13 +50,13 @@ def test_interventions_triees_de_la_plus_recente_a_la_plus_ancienne(
         "APP001",
         TypeAction.APPEL,
         auteur="m1",
-        date_intervention=datetime(2025, 6, 1, tzinfo=timezone.utc),
+        date_intervention=datetime(2025, 6, 1, tzinfo=UTC),
     )
     recente = suivi.enregistrer_intervention(
         "APP001",
         TypeAction.ENTRETIEN,
         auteur="m1",
-        date_intervention=datetime(2025, 6, 10, tzinfo=timezone.utc),
+        date_intervention=datetime(2025, 6, 10, tzinfo=UTC),
     )
 
     interventions = suivi.interventions("APP001")
@@ -84,7 +83,7 @@ def test_dates_sans_fuseau_normalisees_en_utc(suivi: SuiviRepository):
         "APP001",
         TypeAction.ENTRETIEN,
         auteur="m1",
-        date_intervention=datetime(2025, 6, 10, tzinfo=timezone.utc),  # aware
+        date_intervention=datetime(2025, 6, 10, tzinfo=UTC),  # aware
     )
 
     interventions = suivi.interventions("APP001")

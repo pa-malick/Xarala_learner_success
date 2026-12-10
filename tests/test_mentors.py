@@ -360,9 +360,25 @@ def test_moi_decrit_le_mentor_du_jeton(client_anonyme: TestClient):
 
 
 def test_lister_les_mentors(client: TestClient):
+    """Le mentor connecte et ceux qui partagent une de ses cohortes."""
     corps = client.get("/mentors").json()
-    assert corps["total"] == 4
-    assert corps["mentors"][0]["mentor_id"] == "mono.cohorte"
+    identifiants = {m["mentor_id"] for m in corps["mentors"]}
+    assert identifiants == {"papa.malick", "mono.cohorte", "sans.mot.de.passe"}
+    assert corps["total"] == 3
+
+
+def test_un_mentor_ne_voit_pas_les_autres_equipes(client_anonyme: TestClient):
+    corps = client_anonyme.get("/mentors", headers=MONO).json()
+    identifiants = {m["mentor_id"] for m in corps["mentors"]}
+    assert "sans.cohorte" not in identifiants
+    assert "mono.cohorte" in identifiants
+
+
+def test_un_mentor_sans_cohorte_ne_voit_que_lui(client_anonyme: TestClient):
+    corps = client_anonyme.get(
+        "/mentors", headers=entete_mentor("sans.cohorte")
+    ).json()
+    assert [m["mentor_id"] for m in corps["mentors"]] == ["sans.cohorte"]
 
 
 # --- API : cohortes accessibles au mentor connecte ---------------------------

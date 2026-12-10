@@ -33,9 +33,13 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
 DO $$ BEGIN
-    CREATE TYPE motif_cloture AS ENUM ('intervention', 'retour_au_vert');
+    CREATE TYPE motif_cloture AS ENUM ('intervention', 'retour_au_vert', 'manuelle');
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
+
+-- Migration des bases creees avant l'ajout de 'manuelle' : le bloc ci-dessus
+-- ne touche pas un type deja existant.
+ALTER TYPE motif_cloture ADD VALUE IF NOT EXISTS 'manuelle';
 
 -- --------------------------------------------------------------------------
 -- Identites

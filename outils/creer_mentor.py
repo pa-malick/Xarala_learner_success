@@ -117,7 +117,7 @@ def _demander_mot_de_passe() -> str:
         raise SystemExit(
             "Aucune saisie possible pour le mot de passe. Ajoutez --generer "
             "pour en tirer un au hasard, ou --mot-de-passe pour le fournir."
-        )
+        ) from None
     if not premier:
         return ""
     if premier != getpass.getpass("Confirmer le mot de passe : "):
@@ -294,11 +294,11 @@ def main() -> None:
             f"L'identifiant '{erreur}' est deja pris. "
             f"Pour lui remettre un mot de passe : "
             f"python -m outils.creer_mentor --reinitialiser {erreur}"
-        )
+        ) from None
     except MentorIntrouvable as erreur:
-        raise SystemExit(f"Aucun mentor '{erreur}'. Rien n'a ete modifie.")
+        raise SystemExit(f"Aucun mentor '{erreur}'. Rien n'a ete modifie.") from None
     except SaisieInvalide as erreur:
-        raise SystemExit(f"{erreur}\nRien n'a ete ecrit.")
+        raise SystemExit(f"{erreur}\nRien n'a ete ecrit.") from None
     finally:
         from db import connexion as base
 

@@ -22,3 +22,4 @@ data/scores_observes.json
 .env
 .idea/
 .vscode/
+.ruff_cache/

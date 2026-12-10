@@ -22,8 +22,8 @@ def test_generation_deterministe():
 def test_generation_produit_cinquante_apprenants_uniques():
     lignes = generer(seed=42, aujourdhui=date(2025, 6, 15))
     assert len(lignes) == 50
-    assert len({l["apprenant_id"] for l in lignes}) == 50
-    assert len({l["nom"] for l in lignes}) == 50
+    assert len({ligne["apprenant_id"] for ligne in lignes}) == 50
+    assert len({ligne["nom"] for ligne in lignes}) == 50
 
 
 def test_valeurs_generees_dans_les_plages_realistes():

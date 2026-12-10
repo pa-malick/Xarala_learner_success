@@ -42,7 +42,6 @@ from model.suivi import (
     TypeAction,
 )
 
-
 # --- Apprenants --------------------------------------------------------------
 
 
@@ -91,7 +90,10 @@ class ApprenantRepositoryPG:
             conditions.append("LOWER(cohorte) = %s")
             parametres.append(cohorte.casefold())
 
-        apprenants = [scorer(ligne, self.reference) for ligne in self._lignes(conditions, parametres)]
+        apprenants = [
+            scorer(ligne, self.reference)
+            for ligne in self._lignes(conditions, parametres)
+        ]
         if score is not None:
             apprenants = [a for a in apprenants if a["score"] == score]
         return apprenants
@@ -381,7 +383,8 @@ class MentorRepositoryPG:
         # met a jour, a chaque authentification reussie.
         with base.curseur() as cur:
             cur.execute(
-                "UPDATE utilisateur SET derniere_connexion_le = now() WHERE LOWER(identifiant) = %s",
+                "UPDATE utilisateur SET derniere_connexion_le = now() "
+                "WHERE LOWER(identifiant) = %s",
                 (mentor_id.casefold(),),
             )
             cur.execute(

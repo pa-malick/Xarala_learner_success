@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
-from datetime import date, datetime, time, timezone
+from datetime import UTC, date, datetime, time
 from pathlib import Path
 from typing import Any
 
@@ -43,7 +43,7 @@ PROJETS_PAR_COHORTE = 5
 
 # Heure conventionnelle donnee aux connexions reconstituees : le CSV ne connait
 # que le jour, et seul le jour compte pour le scoring.
-HEURE_CONNEXION = time(12, 0, tzinfo=timezone.utc)
+HEURE_CONNEXION = time(12, 0, tzinfo=UTC)
 
 
 def _chemin(defaut: Path, surcharge: Path | str | None) -> Path:
@@ -140,7 +140,7 @@ def importer_programme(cur, cohortes: dict[str, int]) -> None:
     Le dataset synthetique n'a pas de programme : on en fabrique un regulier,
     dont le seul role est de servir de denominateur a la progression.
     """
-    for nom, cohorte_id in cohortes.items():
+    for cohorte_id in cohortes.values():
         for ordre in range(1, MODULES_PAR_COHORTE + 1):
             cur.execute(
                 """
@@ -380,7 +380,8 @@ def importer_suivi(cur, identifiants: dict, dossier: Path | None = None) -> tupl
             continue
         cur.execute(
             """
-            INSERT INTO intervention (apprenant_id, mentor_id, type_action, cause, note, enregistree_le)
+            INSERT INTO intervention
+                (apprenant_id, mentor_id, type_action, cause, note, enregistree_le)
             VALUES (%s, %s, %s, %s, %s, %s)
             """,
             (

@@ -16,11 +16,11 @@ from api.main import (
     get_repository,
     get_suivi,
 )
-from model.alertes import AlerteRepository
-from model.auth import creer_jeton, hacher
 from model import historique as historique_module
 from model import loader
 from model import mentors as mentors_module
+from model.alertes import AlerteRepository
+from model.auth import creer_jeton, hacher
 from model.historique import HistoriqueRepository
 from model.mentors import MentorRepository
 from model.repository import ApprenantRepository

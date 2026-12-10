@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 import uuid
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -96,7 +96,7 @@ class SituationTemporaire:
 
 
 def _maintenant() -> datetime:
-    return datetime.now(timezone.utc).replace(microsecond=0)
+    return datetime.now(UTC).replace(microsecond=0)
 
 
 def _normaliser(valeur: datetime) -> datetime:
@@ -106,8 +106,8 @@ def _normaliser(valeur: datetime) -> datetime:
     melanger dates naives et aware rend le tri chronologique impossible.
     """
     if valeur.tzinfo is None:
-        return valeur.replace(tzinfo=timezone.utc)
-    return valeur.astimezone(timezone.utc)
+        return valeur.replace(tzinfo=UTC)
+    return valeur.astimezone(UTC)
 
 
 _serialiser = fichiers_json.serialiser

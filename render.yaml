@@ -45,6 +45,10 @@ services:
       # retirer le jour ou l'outil sert avec de vraies donnees.
       - key: LEARNER_SUCCESS_MODE_DEMO
         value: "1"
+      # Origines autorisees a appeler l'API depuis un navigateur : le front
+      # deploye, et lui seul. Absente, l'API accepte toutes les origines.
+      - key: LEARNER_SUCCESS_ORIGINES
+        value: https://learner-success-front.onrender.com
       # Secret de signature des jetons mentor. Genere par Render, jamais
       # versionne : sans lui, l API retombe sur le secret de developpement,
       # que n importe qui peut lire dans le depot.

@@ -1,0 +1,47 @@
+# Tout le projet en une commande :
+#
+#     docker compose up --build
+#
+# puis http://localhost:5173 (identifiant papa.malick, mot de passe xarala2026).
+# La base demarre vide : l'API y charge un dataset du jour au premier demarrage.
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: learner_success
+      POSTGRES_PASSWORD: learner_success
+      POSTGRES_DB: learner_success
+    volumes:
+      - donnees:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U learner_success"]
+      interval: 3s
+      retries: 20
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql://learner_success:learner_success@db:5432/learner_success
+      LEARNER_SUCCESS_MODE_DEMO: "1"
+    ports: ["8000:8000"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  front:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm ci && npm run dev"
+    environment:
+      VITE_PROXY_CIBLE: http://api:8000
+    volumes:
+      - ./frontend:/app
+      # node_modules reste dans le conteneur : celui du poste (Windows, macOS)
+      # n'a pas les binaires Linux.
+      - /app/node_modules
+    ports: ["5173:5173"]
+    depends_on: [api]
+
+volumes:
+  donnees:

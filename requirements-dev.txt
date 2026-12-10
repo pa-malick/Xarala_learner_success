@@ -1,0 +1,6 @@
+# Developpement : tests et qualite du code, en plus des dependances d'execution.
+-r requirements.txt
+
+pytest==8.3.3
+httpx==0.28.1
+ruff==0.8.4

@@ -36,7 +36,7 @@ from __future__ import annotations
 import os
 import uuid
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from pathlib import Path
 from typing import Any, Protocol
@@ -64,6 +64,10 @@ class MotifCloture(str, Enum):
 
     INTERVENTION = "intervention"  # un mentor a agi et l'a enregistre
     RETOUR_AU_VERT = "retour_au_vert"  # l'apprenant est ressorti du rouge
+    # Le mentor l'a marquee traitee sans rien enregistrer : signalement juge
+    # sans objet, ou suivi mene hors de l'outil. A distinguer d'une
+    # intervention, sinon l'historique compte des actions qui n'ont pas eu lieu.
+    MANUELLE = "manuelle"
 
 
 @dataclass(frozen=True)
@@ -109,7 +113,7 @@ class RapportScan:
 
 def maintenant() -> datetime:
     """Horodatage UTC a la seconde, partage par tout le module."""
-    return datetime.now(timezone.utc).replace(microsecond=0)
+    return datetime.now(UTC).replace(microsecond=0)
 
 
 def _parser_datetime(valeur: str | None) -> datetime | None:
@@ -117,8 +121,8 @@ def _parser_datetime(valeur: str | None) -> datetime | None:
         return None
     horodatage = datetime.fromisoformat(valeur)
     if horodatage.tzinfo is None:
-        return horodatage.replace(tzinfo=timezone.utc)
-    return horodatage.astimezone(timezone.utc)
+        return horodatage.replace(tzinfo=UTC)
+    return horodatage.astimezone(UTC)
 
 
 def est_une_degradation(precedent: Score | None, actuel: Score) -> bool:
