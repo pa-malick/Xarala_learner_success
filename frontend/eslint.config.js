@@ -29,6 +29,11 @@ export default [
     },
   },
   {
+    // Les fichiers de configuration s'executent sous Node, pas dans le navigateur.
+    files: ['*.config.js'],
+    languageOptions: { globals: { ...globals.node } },
+  },
+  {
     // Les tests tournent sous Vitest, dans jsdom, avec ses globales.
     files: ['**/*.test.{js,jsx}', 'src/test/**'],
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
