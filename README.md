@@ -1,5 +1,7 @@
 # Learner Success
 
+[![CI](https://github.com/pa-malick/Xarala_learner_success/actions/workflows/ci.yml/badge.svg)](https://github.com/pa-malick/Xarala_learner_success/actions/workflows/ci.yml)
+
 API de **scoring de risque des apprenants** : chaque apprenant reçoit un feu
 🔴 rouge / 🟠 orange / 🟢 vert calculé à partir de règles explicites
 (assiduité, connexions, progression), afin qu'un coach pédagogique puisse
