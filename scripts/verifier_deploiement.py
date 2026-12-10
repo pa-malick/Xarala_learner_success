@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -38,9 +39,31 @@ def appeler(base: str, methode: str, chemin: str, jeton: str | None = None,
     )
     try:
         with urllib.request.urlopen(requete, timeout=delai) as reponse:
-            return reponse.status, json.loads(reponse.read() or b"{}")
+            return reponse.status, _json(reponse.read())
     except urllib.error.HTTPError as erreur:
-        return erreur.code, json.loads(erreur.read() or b"{}")
+        return erreur.code, _json(erreur.read())
+
+
+def _json(brut: bytes) -> dict:
+    # Pendant un reveil ou une panne, l'hebergeur repond par une page HTML :
+    # c'est un ecart a signaler, pas une raison de planter.
+    try:
+        return json.loads(brut or b"{}")
+    except ValueError:
+        return {}
+
+
+def attendre_le_reveil(base: str, essais: int = 12) -> tuple[int, dict]:
+    """Le plan gratuit endort l'API : on lui laisse jusqu'a deux minutes."""
+    for _ in range(essais):
+        try:
+            statut, info = appeler(base, "GET", "/", delai=30)
+        except OSError:
+            statut, info = 0, {}
+        if statut == 200:
+            return statut, info
+        time.sleep(10)
+    return statut, info
 
 
 def verifier(condition: bool, message: str) -> None:
@@ -53,7 +76,7 @@ def main(base: str) -> None:
     base = base.rstrip("/")
     print(f"Verification de {base}\n")
 
-    statut, info = appeler(base, "GET", "/", delai=90)
+    statut, info = attendre_le_reveil(base)
     verifier(statut == 200, "l'API repond")
     verifier(info.get("stockage") == "postgresql",
              f"les donnees viennent de PostgreSQL (stockage : {info.get('stockage')})")
