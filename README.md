@@ -130,6 +130,7 @@ docs/       documentation détaillée et notes de décision
 | [Modèle de données](docs/modele-de-donnees.md) | Schéma et raisons de chaque table |
 | [Déploiement](docs/deploiement.md) | Render, Neon, mode démo, CI, variables |
 | [Notes de décision](docs/adr/README.md) | Les six choix structurants |
+| [Livrables](docs/livrables/README.md) | Persona, MoSCoW, user stories, contrat d'API, rapport, présentation (PDF) |
 
 ## Équipe
 
@@ -138,8 +139,8 @@ docs/       documentation détaillée et notes de décision
 | Membre | Rôle |
 |---|---|
 | Papa Malick NDIAYE | Développeur principal : moteur de scoring, modèle de données et PostgreSQL, API, alertes et notifications, authentification, déploiement et CI |
-| Cheikh Massamba Dia | Interface : tableau de bord React |
-| Kiné DIALLO | Produit : enquête terrain auprès de l'équipe pédagogique, besoins des mentors |
+| Cheikh Massamba Dia | Interface : parcours mentor complet, design system, accessibilité, tests frontend |
+| Kiné DIALLO | Produit et terrain : entretiens, persona, besoins classés, suivi des livrables |
 
 ## Limites connues
 
