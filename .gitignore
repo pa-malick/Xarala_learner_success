@@ -23,3 +23,4 @@ data/scores_observes.json
 .idea/
 .vscode/
 .ruff_cache/
+!/outils/
